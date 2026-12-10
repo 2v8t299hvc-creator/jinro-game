@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.8</title>
+<title>個人用人狼アプリ v2.20.0-quality8.9</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -156,7 +156,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.8">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.9">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -268,7 +268,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.8";
+const GAME_VERSION="2.20.0-quality8.9";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -7887,6 +7887,27 @@ q4PolicyCandidates=(observer,pub,board,decision,outlook,credit)=>{
  c.score=4*components.catchChance+3*components.information-4*components.risk+2*components.slack+2*components.personal+components.strategy+components.counter;
  c.public=q4PolicyDescriptor(c,board);out.push(c);return out;
 };
+// quality8.9: retain the explicit public basis when rendering concrete execution proposals.
+function q89ExecutionReason(observer,f,name){
+ const ids=Array.isArray(f.targets)?f.targets:[];
+ const grounds=Array.isArray(f.publicGrounds)?f.publicGrounds.filter(x=>x?.visibility==='public'):[];
+ const chooseGray='グレーの発言を比べて処刑先を考えたい。まだ一人に絞る材料は足りない。';
+ if(f.selection!=='person'||ids.length!==1||ids[0]===observer.id||!byId(ids[0]))return chooseGray;
+ const target=ids[0],pick=name(target)+'を処刑候補に考えたい。';
+ if(f.proposalKind==='black'){
+  const result=grounds.find(x=>x.type==='reportedResult'&&x.source?.collection==='seerResults'&&x.source.snapshot?.targetId===target&&x.source.snapshot?.black===true&&byId(x.source.snapshot.seerId));
+  if(!result)return chooseGray;
+  const {seerId,day}=result.source.snapshot,when=Number.isInteger(day)&&day>0?day+'日目に':'';
+  if(seerId===observer.id)return pick+'自分の'+(when?day+'日目の':'')+'占い結果は黒だった。本人の説明も聞きたい。';
+  return pick+name(seerId)+'が'+when+'黒を出している。ただ、その占いが真かは別に考えたい。';
+ }
+ if(f.proposalKind==='grayEvidence'){
+  const row=grounds.find(x=>x.type==='publicBehaviorObservation'&&x.snapshot?.actorId===target&&['unexplainedChange','repeatedDeferral'].includes(x.snapshot.kind))?.snapshot;
+  if(!row)return chooseGray;
+  return pick+(row.kind==='unexplainedChange'?'前の意見を変えた理由をまだ聞けていない。':'質問に対する答えを何度か保留している。')+'そこを聞いてから決めたい。';
+ }
+ return pick;
+}
 const q8PreviousFlow=q4FlowSentence;
 q4FlowSentence=(observer,f)=>{
  const n=id=>q4Name(observer,id),b=q4State().boards[f.boardId]?.facts;
@@ -7898,7 +7919,7 @@ q4FlowSentence=(observer,f)=>{
  }
  if(f.action==='seerCompare')return f.domain==='execution'?'今日は占い候補の結果と説明を比べて、処刑先を考えたい。':'まず占い候補の結果と説明を比べたい。';
  if(f.action==='broken')return `${f.targets.map(n).join('・')}は破綻している。今日は処刑候補として優先したい。`;
- if(f.action==='gray')return `${f.selection==='person'?f.targets.map(n).join('・')+'を':'グレーの発言を比べて'}処刑候補に考えたい。`+(f.proposalKind==='black'?'占いで黒が出ているのを重く見ている。':f.proposalKind==='grayEvidence'?'説明が足りない点が気になる。':'');
+ if(f.action==='gray')return q89ExecutionReason(observer,f,n);
  if(f.action==='guardSeer'&&!(observer.claimed==='seer'&&f.targets.includes(observer.id)))return `${f.targets.length===1?n(f.targets[0]):'占い候補'}を護衛候補として優先したい。${b?.missingEnabled&&!b.missingExcludedRoles?.includes('seer')?'占い師の役欠けはあり得る。':'次の占い結果を残したい。'}`;
  if(f.action==='mediumRoll')return `霊媒を順に処刑する案を考えたい。${f.completeRoll?'新しい結果が出たら、続けるか見直そう。':'処刑の余裕がないので、全員を吊り切る前提にはしない。'}`;
  if(f.action==='guardOther')return `${f.targets.map(n).join('・')}も護衛候補に考えたい。${b?.confirmed.some(p=>f.targets.includes(p.id))?'役職の分かっている人物を残したい。':'霊媒結果を残す価値もある。'}`;

@@ -7595,7 +7595,11 @@ discussionLogRecipient=e=>{const f=q4PolicyOf(e);if(e.command==='propose'&&f?.se
 const quality4DiscussionCandidates=discussionCandidates;
 discussionCandidates=observer=>{const list=quality4DiscussionCandidates(observer);if(!isDiscussionVillage())return list;const s=q5Board();if(state.day<2&&!s.deathIds.length)return list;
  const pub=buildSpeechPublicInformation(),known=grayKnownEventIds(observer);const roleScores=state.deliberation?.evaluations?.[observer.id]?.roleScores?.seer||{};
- for(const source of state.discussion.events.filter(e=>e.day===state.day&&e.speakerId!==observer.id&&e.command==='propose'&&q4PolicyOf(e)?.proposalKind==='black'&&known.has(e.id))){const result=q4PolicyOf(source).publicGrounds?.find(e=>e.type==='reportedResult'),seerId=result?.source?.snapshot?.seerId;if(seerId==null||seerId===observer.id||pub.roles.roles.seer[seerId]?.status==='true'||(roleScores[seerId]??pub.roles.roles.seer[seerId]?.score??50)>50||state.discussion.events.some(e=>e.speakerId===observer.id&&e.replyTo===source.id))continue;const c=q4PolicySpeechCandidate(observer,{public:q4PolicyOf(source)},'rebut',source);c.variant='blackQualification';c.semanticReasonKey=JSON.stringify(['blackQualification',observer.id,source.id]);c.weight*=.7;list.push(describeDiscussionSemantics(observer,c));}
+ for(const source of state.discussion.events.filter(e=>e.day===state.day&&e.speakerId!==observer.id&&e.command==='propose'&&q4PolicyOf(e)?.proposalKind==='black'&&known.has(e.id))){const result=q4PolicyOf(source).publicGrounds?.find(e=>e.type==='reportedResult'),seerId=result?.source?.snapshot?.seerId;if(seerId==null||seerId===observer.id||pub.roles.roles.seer[seerId]?.status==='true'||(roleScores[seerId]??pub.roles.roles.seer[seerId]?.score??50)>50||state.discussion.events.some(e=>e.speakerId===observer.id&&e.replyTo===source.id))continue;const c=q4PolicySpeechCandidate(observer,{public:q4PolicyOf(source)},'rebut',source);c.variant='blackQualification';c.semanticReasonKey=JSON.stringify(['blackQualification',observer.id,source.id]);
+ const facts=q810BlackCounterFacts(observer,c),split=facts&&q815OwnWhite(observer,facts.targetId);
+ const proof=split&&pub.context.seerRows.find(({record})=>record.seerId===observer.id&&record.targetId===facts.targetId&&record.black===false&&record.day===split.day);
+ if(proof)c.evidence=[...(c.evidence||[]),{type:'reportedResult',visibility:'public',source:proof.source}];
+ c.weight*=proof?1.4:.7;list.push(describeDiscussionSemantics(observer,c));}
  list.push(q5Speech(observer,'board',s,[q5Ref(s)]));if(s.countsKnown&&(s.night.peace||s.deathIds.length>=2))list.push(q5Speech(observer,'night',s,[q5Ref(s)]));
  for(const p of s.players.filter(p=>s.countsKnown&&p.claimed==='seer'&&p.id!==observer.id)){const view=q5View(p.id,pub);list.push(q5Speech(observer,'view',view,[q5Ref(s),...view.sourceRefs.map(source=>({type:'reportedResult',visibility:'public',source}))]));}
  const coherent=new Map();for(let c of list){if(c.command==='propose'&&!c.replyTo&&!q4PolicyOf(c)&&c.subjectId!=null){const chosen=state.deliberation?.policies?.[observer.id]?.domains.execution.first;if(!chosen||chosen.public.selection!=='person'||!chosen.targets.includes(c.subjectId))continue;const planned=q4PolicySpeechCandidate(observer,chosen);c={...planned,weight:Math.max(planned.weight,c.weight)};}const key=c.semanticReasonKey||discussionSemanticKey(c),previous=coherent.get(key);if(!previous||previous.weight<c.weight)coherent.set(key,c);}
@@ -8426,9 +8430,22 @@ function q810BlackCounterFacts(observer,c){
  if(!report||report.seerId===observer.id)return null;
  return {targetId,proponentId:source.speakerId,seerId:report.seerId};
 }
+// This can quote any claimant's own announced white, not their actual role or hidden reading.
+function q815OwnWhite(observer,targetId,context=state){
+ if(observer.claimed!=='seer')return null;
+ const rows=(context?.publicRecords?.seerResults||[]).filter(x=>x.seerId===observer.id&&x.targetId===targetId&&
+   (x.visibility==null||x.visibility==='public')&&Number.isInteger(x.day)&&x.day>=1&&x.day<=context.day&&typeof x.black==='boolean');
+ if(rows.some(x=>x.black))return null;
+ return rows.at(-1)||null;
+}
 function q810BlackCounterText(observer,c){
  const r=q810BlackCounterFacts(observer,c);if(!r)return '';
  const n=id=>q4Name(observer,id),to=n(r.proponentId),seer=n(r.seerId),target=n(r.targetId);
+ const own=q815OwnWhite(observer,r.targetId);
+ if(own){
+   if(q84Young(observer))return `${to}、ぼくは${own.day}日目に${target}を白って言ったよ。${seer}の黒と食い違う。どっちの話も見てほしい。`;
+   return `${to}、自分は${own.day}日目に${target}へ白を出した。${seer}の黒とは食い違っている。両方の公開結果を見比べてほしい。`;
+ }
  if(q84Young(observer))return `${to}、${seer}がほんものと決まってないよ。その黒だけで${target}を吊るのは早い。ほかの話も聞きたい。`;
  return `${to}、${seer}が真と決まったわけじゃない。その黒だけで${target}を処刑するのは早い。占い師の信用と本人の説明を比べたい。`;
 }

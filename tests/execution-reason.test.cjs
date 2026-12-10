@@ -29,8 +29,8 @@ test('production renderer is wired to the helper',()=>{
 });
 
 const counterFn=html.slice(html.indexOf('function q810BlackCounterFacts('),html.indexOf('function q84Plan(p,c)'));
-const counterVM=({records={},young=false}={})=>vm.runInNewContext(counterFn+';q810BlackCounterText',{
- q84Event:id=>records[id],q4PolicyOf:e=>e?.flow??null,byId:id=>names[id]?{id}:null,
+const counterVM=({records={},young=false,seerResults=[]}={})=>vm.runInNewContext(counterFn+';q810BlackCounterText',{
+ q84Event:id=>records[id],q4PolicyOf:e=>e?.flow??null,byId:id=>names[id]?{id}:null,state:{day:3,publicRecords:{seerResults}},
  q4Name:(p,id)=>id===p.id?'僕':names[id],q84Young:()=>young
 });
 const counterFixture=()=>{
@@ -131,4 +131,19 @@ test('CO advice distinguishes limited disclosure from full requests using only c
  assert.match(guide(3,[dead,pending,{alive:true,claimed:'seer',role:'wolf'}]),/生存1人.*結果を比較/);
  assert.match(html,/q814CoGuide\(state\.day,state\.players\.map\(\(\{alive,claimed\}\)/);
  assert.match(html,/function openActionSheet\(title,items,guide=''\)/);
+});
+
+test('a seer claimant gives a distinct rebuttal only when their own published white actually conflicts',()=>{
+ const {a,c}=counterFixture(),o={id:3,claimed:'seer'};
+ Object.defineProperty(o,'role',{get(){throw Error('secret role inspected')}});
+ Object.defineProperty(o,'seerResults',{get(){throw Error('hidden results inspected')}});
+ const white={seerId:3,targetId:2,black:false,day:2};
+ const say=(rows,p=o)=>counterVM({records:{s:a},seerResults:rows})(p,c);
+ assert.match(say([white]),/自分は2日目にグレーBへ白.*占いAの黒とは食い違っている/);
+ for(const invalid of [{...white,visibility:'private'},{...white,day:9},{...white,targetId:4},{...white,black:true},{...white,seerId:1}]){
+  assert.match(say([invalid]),/真と決まったわけじゃない/);
+ }
+ assert.doesNotMatch(say([white],{id:3,claimed:null}),/自分は2日目/);
+ assert.doesNotMatch(say([white,{...white,black:true}]),/自分は2日目/);
+ assert.match(html,/c\.weight\*=proof\?1\.4:\.7/);
 });

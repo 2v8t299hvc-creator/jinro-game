@@ -74,7 +74,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   .bottom-nav button{min-height:50px;font-size:13px}
 }
 .action-sheet{position:fixed;left:10px;right:10px;bottom:76px;z-index:60;max-width:720px;margin:auto;background:#141923;border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
-.action-sheet-title{font-weight:800;margin-bottom:8px}.action-sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.action-sheet-title{font-weight:800;margin-bottom:8px}.action-sheet-guide{margin:0 0 8px;color:#c9d4ed;font-size:13px;line-height:1.45}.action-sheet{max-height:calc(100dvh - 90px);overflow:auto}.action-sheet-grid button,.action-sheet-close{min-height:44px}.action-sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .action-sheet-grid button{background:var(--panel2)}.action-sheet-close{margin-top:8px;width:100%;background:transparent;border:1px solid var(--line)}
 .tabbar{display:flex;gap:6px;overflow-x:auto;padding-bottom:3px}.tabbar button{flex:0 0 auto;padding:8px 10px;background:var(--panel2);font-size:12px}.tabbar button.active{background:var(--accent)}
 .compact-section{padding:10px}.claim-role-section{margin-top:8px}.claim-role-label{font-weight:800;font-size:13px;color:var(--warn);margin-bottom:6px}
@@ -228,6 +228,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 
     <div id="actionSheet" class="action-sheet hidden">
       <div id="actionSheetTitle" class="action-sheet-title">操作</div>
+      <p id="actionSheetGuide" class="action-sheet-guide" hidden></p>
       <div id="actionSheetGrid" class="action-sheet-grid"></div>
       <button id="actionSheetClose" class="action-sheet-close">閉じる</button>
     </div>
@@ -5839,8 +5840,10 @@ function renderDebug(){
   $("#debugText").innerHTML=`<div>v${GAME_VERSION}</div>`+state.players.map(p=>`${escapeHtml(p.name)}：${roleName(p.role)} / ${p.alive?"生存":"死亡"} / CO ${publicClaim(p)} / 騙り予定 ${p.fakeClaimRole?roleName(p.fakeClaimRole):"なし"} / 共鳴相方 ${(p.resonancePartners||[]).map(id=>byId(id)?.name).filter(Boolean).join("・")||"なし"} / CO確認 ${p.coCheckedNone?"COなし":publicClaim(p)} / 村人回答 ${p.villagerClaim===null?"未確認":(p.villagerClaim?"村人":"非村人")}`).join("<br>");
 }
 
-function openActionSheet(title,items){
+function openActionSheet(title,items,guide=''){
   $("#actionSheetTitle").textContent=title;
+  $("#actionSheetGuide").textContent=guide;
+  $("#actionSheetGuide").hidden=!guide;
   $("#actionSheetGrid").innerHTML=items.map(x=>`<button data-action="${x.id}">${x.label}</button>`).join("");
   $("#actionSheet").classList.remove("hidden");
   $("#actionSheetGrid").querySelectorAll("[data-action]").forEach(btn=>{
@@ -5852,6 +5855,13 @@ function openActionSheet(title,items){
   });
 }
 function closeActionSheet(){$("#actionSheet").classList.add("hidden")}
+// Only the day and already declared living seers may shape this advice.
+function q814CoGuide(day,claims){
+ const seers=claims.filter(p=>p.alive&&p.claimed==='seer').length;
+ if(seers)return '占いCOは生存'+seers+'人。先に公開ログで結果を比較する手もあります。黒出しCOは黒判定を持つと名乗る人だけを呼びます。';
+ if(day<=1)return '占いCOはまだ0人。黒出しCOなら黒を持つと名乗る人だけ。白も含めて聞くなら「役職CO → 占い師」。騎士は護衛先を読まれないよう伏せる手も。';
+ return '生存中の占いCOは0人。白や過去の結果も聞きたいなら「役職CO → 占い師」。黒出しCOは黒を持つと名乗る人だけで、返答なしは黒なしの確定ではありません。';
+}
 function openCoMenu(){
   if(state.phase!=="day"){log("CO指示は昼のみ使えます。","system");return}
   openActionSheet("COメニュー",[
@@ -5860,7 +5870,7 @@ function openCoMenu(){
     {id:"role",label:"役職CO",run:makeRolePanel},
     {id:"ind",label:"個別CO確認",run:individualCoCheck},
     {id:"vcheck",label:"個別村人CO",run:villagerCheck}
-  ])
+  ],q814CoGuide(state.day,state.players.map(({alive,claimed})=>({alive,claimed}))))
 }
 function openSeerMenu(){
   if(state.phase!=="day"){log("占い指示は昼のみ使えます。","system");return}

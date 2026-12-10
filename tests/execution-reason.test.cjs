@@ -119,3 +119,16 @@ test('automatic knight guards prioritize public proof but preserve ambiguity, va
  board.broken.set(2,true);board.confirmed.delete(3);board.confirmed.set(4,'medium');assert.deepEqual([...pick()],[4]);
  ps[0].isSelf=true;board.confirmed.set(3,'seer');assert.deepEqual([...pick()],[4]);
 });
+
+test('CO advice distinguishes limited disclosure from full requests using only current public claims',()=>{
+ const start=html.indexOf('function q814CoGuide('),end=html.indexOf('function openCoMenu()',start);
+ const guide=vm.runInNewContext(html.slice(start,end)+';q814CoGuide');
+ const dead={alive:false,claimed:'seer'}, pending={alive:true,claimed:null};
+ Object.defineProperty(pending,'role',{get(){throw Error('secret role inspected')}});
+ Object.defineProperty(pending,'seerResults',{get(){throw Error('private result inspected')}});
+ assert.match(guide(1,[dead,pending]),/0人.*黒を持つ.*白も含めて/);
+ assert.match(guide(3,[dead,pending]),/0人.*返答なしは黒なしの確定ではありません/);
+ assert.match(guide(3,[dead,pending,{alive:true,claimed:'seer',role:'wolf'}]),/生存1人.*結果を比較/);
+ assert.match(html,/q814CoGuide\(state\.day,state\.players\.map\(\(\{alive,claimed\}\)/);
+ assert.match(html,/function openActionSheet\(title,items,guide=''\)/);
+});

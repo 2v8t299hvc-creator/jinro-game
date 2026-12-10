@@ -8503,11 +8503,18 @@ function q85Allowed(c,context=state){
 }
 const q85MorningCandidates=buildMorningSpeechCandidates;
 buildMorningSpeechCandidates=p=>q85MorningCandidates(p).filter(t=>q85TopicAllowed(t));
+// A roll that still includes the known last wolf is not a safe alternative to a black execution.
+function q812ExecutionFlowAllowed(flow,keep){
+ return flow?.domain!=='execution'||keep?.active!==true||!flow.targets?.includes(keep.keepId);
+}
 const q85PolicyCandidates=q4PolicyCandidates;
-q4PolicyCandidates=(p,...args)=>q85PolicyCandidates(p,...args).filter(c=>{
- const role={catRun:'cat',mediumRoll:'medium',seerCompare:'seer',guardSeer:'seer'}[c.action];
- return (!role||q85Role(role).possible)&&(c.domain!=='guard'||q85Role('knight').possible)&&!(c.action==='guardOther'&&c.targets.some(id=>byId(id)?.claimed&&!q85Role(byId(id).claimed).possible));
-});
+q4PolicyCandidates=(p,...args)=>{
+ const options=q85PolicyCandidates(p,...args),keep=hostile(p)?null:buildPublicExecutionEvaluation(p).keep;
+ return options.filter(c=>{
+  const role={catRun:'cat',mediumRoll:'medium',seerCompare:'seer',guardSeer:'seer'}[c.action];
+  return q812ExecutionFlowAllowed(c,keep)&&(!role||q85Role(role).possible)&&(c.domain!=='guard'||q85Role('knight').possible)&&!(c.action==='guardOther'&&c.targets.some(id=>byId(id)?.claimed&&!q85Role(byId(id).claimed).possible));
+ });
+};
 const q85FlowText=q4FlowSentence;
 q4FlowSentence=(p,f)=>q85Allowed({flowPolicy:f,subjectId:null,evidence:[]})?q85FlowText(p,f):'';
 // Projection only: zero fox slots remove fox negation from displayed white results, not from stored logic.
@@ -8528,7 +8535,14 @@ discussionProposition=(e,context=state,useStored=true)=>{
  return q85Proposition(e,context,useStored);
 };
 function q85CoEvidence(role=null){return (state.publicRecords.coEvents||[]).flatMap((r,index)=>r.kind==='claim'&&(!role||r.role===role)?[{type:'publicRoleClaim85',visibility:'public',source:{collection:'coEvents',index,snapshot:{...r}}}]:[]);}
+function q812EndorsementAllowed(p,c){
+ const flow=q4PolicyOf(c);
+ // Do not silence a question or rebuttal about an old proposal; stop only renewed endorsement.
+ return !['propose','agree'].includes(c.command)||flow?.domain!=='execution'||hostile(p)||
+   q812ExecutionFlowAllowed(flow,buildPublicExecutionEvaluation(p).keep);
+}
 function q85Purpose(p,c){
+ if(!q812EndorsementAllowed(p,c))return null;
  if(!q85Allowed(c))return null;
  const t=c.topic||c.topicForReason,flow=q4PolicyOf(c),a=t?.details?.assessment;
  let purpose,effect;

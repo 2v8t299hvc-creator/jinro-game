@@ -83,3 +83,23 @@ test('inline reply quotes preserve original day and escape names and speech',()=
  assert.equal(fn({...e,day:1},rows,new Set()),'');
  assert.match(html,/row\.cls==='talk'&&\s*\(row\.visibility==null\|\|row\.visibility==='public'\)&&\(event\.visibility==null\|\|event\.visibility==='public'\)/);
 });
+
+test('public last-wolf protection stops renewed role-roll plans without hiding debate or changing rival motives',()=>{
+ const pure=html.slice(html.indexOf('function q812ExecutionFlowAllowed('),html.indexOf('const q85PolicyCandidates=q4PolicyCandidates;'));
+ const end=html.slice(html.indexOf('function q812EndorsementAllowed('),html.indexOf('function q85Purpose(p,c){'));
+ let keep={active:true,keepId:2};
+ const {allow,endorse}=vm.runInNewContext(pure+end+';({allow:q812ExecutionFlowAllowed,endorse:q812EndorsementAllowed})',{
+  q4PolicyOf:c=>c.flow,hostile:p=>p.hostile,buildPublicExecutionEvaluation:()=>({keep})
+ });
+ for(const action of ['gray','mediumRoll','catRun','seerCompare','broken']){
+  const flow={action,domain:'execution',targets:[2,3]};
+  assert.equal(allow(flow,keep),false);assert.equal(endorse({}, {flow,command:'propose'}),false);
+  assert.equal(endorse({}, {flow,command:'agree'}),false);assert.equal(endorse({}, {flow,command:'rebut'}),true);
+  assert.equal(endorse({}, {flow,command:'question'}),true);assert.equal(endorse({hostile:true},{flow,command:'propose'}),true);
+  assert.equal(allow({...flow,targets:[1,3]},keep),true);
+  assert.equal(allow(flow,{...keep,active:false}),true);
+ }
+ assert.equal(allow({action:'seerCompare',domain:'information',targets:[2,3]},keep),true);
+ keep={active:false,keepId:2};assert.equal(endorse({}, {command:'agree',flow:{domain:'execution',targets:[2]}}),true);
+ assert.match(html,/return q812ExecutionFlowAllowed\(c,keep\)&&/);assert.match(html,/if\(!q812EndorsementAllowed\(p,c\)\)return null/);
+});

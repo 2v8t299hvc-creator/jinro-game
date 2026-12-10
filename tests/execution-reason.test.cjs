@@ -103,3 +103,19 @@ test('public last-wolf protection stops renewed role-roll plans without hiding d
  keep={active:false,keepId:2};assert.equal(endorse({}, {command:'agree',flow:{domain:'execution',targets:[2]}}),true);
  assert.match(html,/return q812ExecutionFlowAllowed\(c,keep\)&&/);assert.match(html,/if\(!q812EndorsementAllowed\(p,c\)\)return null/);
 });
+
+test('automatic knight guards prioritize public proof but preserve ambiguity, valid orders and personal choice',()=>{
+ const start=html.indexOf('function q813GuardPool('),end=html.indexOf('function resolveNightDivinations()',start);
+ const ps=[{id:1,alive:true,isSelf:false,role:'knight',claimed:null},{id:2,alive:true,role:'wolf',claimed:'seer'},{id:3,alive:true,role:'seer',claimed:null},{id:4,alive:true,role:'medium',claimed:'medium'},{id:5,alive:false,role:'seer',claimed:'seer'}];
+ const board={confirmed:new Map(),broken:new Map()};
+ const ctx={publiclyKnownRoleFor:(id,m)=>m.get(id),byId:id=>ps.find(p=>p.id===id),buildSpeechPublicInformation:()=>({context:board}),living:()=>ps.filter(p=>p.alive),roleLiving:()=>[ps[0]],randomChoice:a=>a.at(-1),state:{day:3,players:ps}};
+ const {pool,pick}=vm.runInNewContext(html.slice(start,end)+';({pool:q813GuardPool,pick:chooseNightGuardTargets})',ctx);
+ assert.deepEqual([...pool(1,ps,board)].map(x=>x.id),[2]); // One claim is not secretly exposed as a wolf.
+ ps[2].claimed='seer';
+ assert.deepEqual([...pool(1,ps,board)].map(x=>x.id),[2,3,4]);
+ board.confirmed.set(3,'seer');assert.deepEqual([...pick()],[3]);assert.equal(ps[0].guardHistory.at(-1).target,3);
+ ps[0].forcedGuardTarget=4;assert.deepEqual([...pick()],[4]);assert.equal(ps[0].forcedGuardTarget,null);
+ ps[0].forcedGuardTarget=1;assert.deepEqual([...pick()],[3]);
+ board.broken.set(2,true);board.confirmed.delete(3);board.confirmed.set(4,'medium');assert.deepEqual([...pick()],[4]);
+ ps[0].isSelf=true;board.confirmed.set(3,'seer');assert.deepEqual([...pick()],[4]);
+});

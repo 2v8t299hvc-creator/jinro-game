@@ -5595,14 +5595,31 @@ function runDaySpeeches(){
   });
 }
 
+// 自動護衛には公開盤面だけを渡す。その夜の襲撃先や他者の本当の役職は渡さない。
+function q813GuardPool(knightId,targets,context){
+ const available=targets.filter(p=>p.alive&&p.id!==knightId);
+ const known=p=>publiclyKnownRoleFor(p.id,context.confirmed);
+ const credible=available.filter(p=>!context.broken.has(p.id)&&!['wolf','madman','fox'].includes(known(p)));
+ const provenSeers=credible.filter(p=>known(p)==='seer');
+ if(provenSeers.length)return provenSeers;
+ const provenInfo=credible.filter(p=>['medium','resonator'].includes(known(p)));
+ if(provenInfo.length)return provenInfo;
+ const seerClaims=credible.filter(p=>p.claimed==='seer'&&!known(p));
+ if(seerClaims.length===1)return seerClaims;
+ return credible.length?credible:available;
+}
 // 夜処理の各段階。日付の更新はresolveNightが最後に行う。
 function chooseNightGuardTargets(){
-  const guardTargets=[];
+  const guardTargets=[];let publicContext=null;
   roleLiving("knight").forEach(k=>{
     // 本人指示も無効な指示と同様に扱い、個別の通知なしで通常の自動護衛へ。
     let t=k.forcedGuardTarget!=null&&byId(k.forcedGuardTarget)?.alive?byId(k.forcedGuardTarget):null;
     if(t?.id===k.id)t=null;
-    if(!t)t=randomChoice(living().filter(p=>p.id!==k.id));
+    if(!t){
+      const targets=living();
+      if(k.isSelf)t=randomChoice(targets.filter(p=>p.id!==k.id));
+      else {publicContext??=buildSpeechPublicInformation().context;t=randomChoice(q813GuardPool(k.id,targets,publicContext));}
+    }
     if(t){
       guardTargets.push(t.id);
       if(!k.guardHistory)k.guardHistory=[];

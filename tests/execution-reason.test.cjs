@@ -158,3 +158,15 @@ test('first-day CO entry uses only day, public seer count and actual living clai
  assert(!offer({...base,players:[{alive:true,claimed:'seer'}]}));assert(offer({...base,players:[{alive:false,claimed:'seer'}]}));
  assert.match(html,/\$\("#openingCoBtn"\)\.onclick=\(\)=>\{if\(q817OfferOpeningCo\(state\)\)openCoMenu\(\);\}/);
 });
+
+test('limited seer request no-response feedback is public, same-day and never assumes no black',()=>{
+ const start=html.indexOf('function q814CoGuide('),end=html.indexOf('function openCoMenu()',start);
+ const guide=vm.runInNewContext(html.slice(start,end)+';q814CoGuide');
+ const noReply={day:1,respondentIds:[]},answered={day:1,respondentIds:[1]};
+ assert.match(guide(1,[],[noReply]),/応じた人はいません.*伏せたまま議論.*役職CO → 占い師.*黒判定なしとは限りません/);
+ assert.doesNotMatch(guide(2,[],[noReply]),/応じた人はいません/);
+ assert.doesNotMatch(guide(1,[],[noReply,answered]),/応じた人はいません/);
+ assert.doesNotMatch(guide(1,[{alive:true,claimed:'seer'}],[noReply]),/応じた人はいません/);
+ assert.doesNotMatch(guide(1,[],[{day:1}]),/応じた人はいません/);
+ assert.match(html,/【黒出し占い師CO】呼びかけに応じた人はいません。黒判定がないと決まったわけではありません。/);
+});

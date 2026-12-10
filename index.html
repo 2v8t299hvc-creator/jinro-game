@@ -1955,7 +1955,7 @@ function blackSeerCO(){
   const {responders,preparedFakeReports}=prepareBlackSeerCoResponses(snap);
   recordBlackSeerCoRequest(responders);
   if(!responders.length){
-    log("【黒出し占い師CO】指示を出しました。","system");save();renderAll();return;
+    log("【黒出し占い師CO】呼びかけに応じた人はいません。黒判定がないと決まったわけではありません。","system");save();renderAll();return;
   }
   responders.forEach(p=>announceRole(p,"seer",true,preparedFakeReports.get(p.id)??null));
   completeCoInstruction();
@@ -5863,9 +5863,11 @@ function openActionSheet(title,items,guide=''){
 }
 function closeActionSheet(){$("#actionSheet").classList.add("hidden")}
 // Only the day and already declared living seers may shape this advice.
-function q814CoGuide(day,claims){
+function q814CoGuide(day,claims,requests=[]){
  const seers=claims.filter(p=>p.alive&&p.claimed==='seer').length;
  if(seers)return '占いCOは生存'+seers+'人。先に公開ログで結果を比較する手もあります。黒出しCOは黒判定を持つと名乗る人だけを呼びます。';
+ const last=requests.filter(r=>r.day===day).at(-1);
+ if(Array.isArray(last?.respondentIds)&&last.respondentIds.length===0)return '黒出しCOに応じた人はいません。伏せたまま議論するか、白や過去の結果も聞くなら「役職CO → 占い師」。返答なしでも黒判定なしとは限りません。';
  if(day<=1)return '占いCOはまだ0人。黒出しCOなら黒を持つと名乗る人だけ。白も含めて聞くなら「役職CO → 占い師」。騎士は護衛先を読まれないよう伏せる手も。';
  return '生存中の占いCOは0人。白や過去の結果も聞きたいなら「役職CO → 占い師」。黒出しCOは黒を持つと名乗る人だけで、返答なしは黒なしの確定ではありません。';
 }
@@ -5881,7 +5883,7 @@ function openCoMenu(){
     {id:"role",label:"役職CO",run:makeRolePanel},
     {id:"ind",label:"個別CO確認",run:individualCoCheck},
     {id:"vcheck",label:"個別村人CO",run:villagerCheck}
-  ],q814CoGuide(state.day,state.players.map(({alive,claimed})=>({alive,claimed}))))
+  ],q814CoGuide(state.day,state.players.map(({alive,claimed})=>({alive,claimed})),state.publicRecords.blackSeerCoRequests??[]))
 }
 function openSeerMenu(){
   if(state.phase!=="day"){log("占い指示は昼のみ使えます。","system");return}

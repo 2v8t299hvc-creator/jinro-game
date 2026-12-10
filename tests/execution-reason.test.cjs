@@ -147,3 +147,14 @@ test('a seer claimant gives a distinct rebuttal only when their own published wh
  assert.doesNotMatch(say([white,{...white,black:true}]),/自分は2日目/);
  assert.match(html,/c\.weight\*=proof\?1\.4:\.7/);
 });
+
+test('first-day CO entry uses only day, public seer count and actual living claims',()=>{
+ const s=html.slice(html.indexOf('function q817OfferOpeningCo'),html.indexOf('function openCoMenu'));
+ const offer=vm.runInNewContext(s+';q817OfferOpeningCo');
+ const base={phase:'day',day:1,publicRoleCounts:{seer:1},players:[{alive:true,claimed:null,get role(){throw Error('private');}}]};
+ assert(offer(base));assert(!offer({...base,day:2}));assert(!offer({...base,phase:'night'}));
+ assert(!offer({...base,winner:'done'}));assert(!offer({...base,selectionMode:'target'}));
+ assert(!offer({...base,publicRoleCounts:{seer:0}}));
+ assert(!offer({...base,players:[{alive:true,claimed:'seer'}]}));assert(offer({...base,players:[{alive:false,claimed:'seer'}]}));
+ assert.match(html,/\$\("#openingCoBtn"\)\.onclick=\(\)=>\{if\(q817OfferOpeningCo\(state\)\)openCoMenu\(\);\}/);
+});

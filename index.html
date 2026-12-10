@@ -6731,11 +6731,11 @@ function discussionLogHTML(e,publicReplies=new Map(),expanded=new Set()){
  const reference=discussionReplyReference(e,publicReplies,expanded);
  return `<div class="discussion-row"><div class="discussion-head"><span class="discussion-speaker">${escapeHtml(speaker.name)}</span><span class="discussion-command">${command}${target}</span></div>${about}<div class="discussion-body">${escapeHtml(e.text)}</div>${reference}</div>`;
 }
-renderLog=()=>{
+renderLog=(forceNewest=false)=>{
  if(!state)return;renderLogFilterOptions();const legacy=new Map();
  for(const e of state.discussion?.events||[]){const speaker=byId(e.speakerId);if(!speaker)continue;const key=`${speaker.name}【${DISCUSSION_LABELS[e.command]}】：「${e.text}」`;if(!legacy.has(key))legacy.set(key,[]);legacy.get(key).push(e);}
  const filter=state.logPersonFilterId,person=filter!=null&&filter!==''?byId(+filter):null;
- const resolved=state.logs.map(row=>({row,event:discussionLogEvent(row,legacy)}));
+ const resolved=state.logs.map((row,index)=>({row,index,event:discussionLogEvent(row,legacy)}));
  // Only quote a speech actually shown in the public log, never a private result or memory.
  const publicReplies=new Map(resolved.filter(({row,event})=>event&&row.cls==='talk'&&
    (row.visibility==null||row.visibility==='public')&&(event.visibility==null||event.visibility==='public'))
@@ -6744,10 +6744,16 @@ renderLog=()=>{
  const panel=$('#log'),bounds=panel.getBoundingClientRect();
  const opened=[...panel.querySelectorAll('details[data-quote-for][open]')];
  const expanded=new Set(opened.map(node=>node.dataset.quoteFor));
- const anchor=opened.find(node=>{const r=node.getBoundingClientRect();return r.bottom>bounds.top&&r.top<bounds.bottom;});
- const offset=anchor?.getBoundingClientRect().top;
- panel.innerHTML=rows.length?rows.map(({row,event})=>event?discussionLogHTML(event,publicReplies,expanded):`<p class="system-log ${escapeHtml(row.cls||'')}">${escapeHtml(row.msg)}</p>`).join(''):'<p class="muted">この人物の発言はまだありません。</p>';
- const replacement=anchor&&[...panel.querySelectorAll('details[data-quote-for][open]')].find(node=>node.dataset.quoteFor===anchor.dataset.quoteFor);
+ const sameLog=panel._jinroLogState===state&&panel.dataset.logSpeaker===String(filter??'');
+ const visible=node=>{const r=node.getBoundingClientRect();return r.bottom>bounds.top&&r.top<bounds.bottom;};
+ const quote=sameLog&&!forceNewest&&opened.find(visible);
+ const reading=sameLog&&!forceNewest&&panel.scrollHeight-panel.clientHeight-panel.scrollTop>28;
+ const rowAnchor=reading&&!quote?[...panel.children].find(visible):null;
+ const anchor=quote||rowAnchor,offset=anchor?.getBoundingClientRect().top;
+ panel._jinroLogState=state;panel.dataset.logSpeaker=String(filter??'');
+ panel.innerHTML=rows.length?rows.map(({row,event,index})=>`<div data-log-row="${index}">${event?discussionLogHTML(event,publicReplies,expanded):`<p class="system-log ${escapeHtml(row.cls||'')}">${escapeHtml(row.msg)}</p>`}</div>`).join(''):'<p class="muted">この人物の発言はまだありません。</p>';
+ const replacement=quote?[...panel.querySelectorAll('details[data-quote-for][open]')].find(node=>node.dataset.quoteFor===quote.dataset.quoteFor):
+   rowAnchor?[...panel.children].find(node=>node.dataset.logRow===rowAnchor.dataset.logRow):null;
  if(replacement)panel.scrollTop+=replacement.getBoundingClientRect().top-offset;
  else panel.scrollTop=panel.scrollHeight;
 };
@@ -8787,7 +8793,7 @@ $("#navFlow").onclick=openFlowMenu;
 $("#logPersonFilter").addEventListener("change",e=>{
   if(!state)return;
   state.logPersonFilterId=e.target.value===""?null:+e.target.value;
-  renderLog();
+  renderLog(true);
   q81Persist('operation');
 });
 $("#logToggleBtn").onclick=()=>{

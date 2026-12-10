@@ -27,3 +27,38 @@ test('production renderer is wired to the helper',()=>{
  assert.match(html,/if\(f\.action==='gray'\)return q89ExecutionReason\(observer,f,n\)/);
  assert.doesNotThrow(()=>{for(const s of html.matchAll(/<script(?=[> ])[\s\S]*?>([\s\S]*?)<\/script>/g))new Function(s[1]);});
 });
+
+const counterFn=html.slice(html.indexOf('function q810BlackCounterFacts('),html.indexOf('function q84Plan(p,c)'));
+const counterVM=({records={},young=false}={})=>vm.runInNewContext(counterFn+';q810BlackCounterText',{
+ q84Event:id=>records[id],q4PolicyOf:e=>e?.flow??null,byId:id=>names[id]?{id}:null,
+ q4Name:(p,id)=>id===p.id?'僕':names[id],q84Young:()=>young
+});
+const counterFixture=()=>{
+ const flow={domain:'execution',selection:'person',targets:[2],proposalKind:'black',key:'valid',publicGrounds:[report()]};
+ const a={id:'s',command:'propose',speakerId:4,flow};
+ const c={variant:'blackQualification',command:'rebut',recipientId:4,replyTo:'s',flow:{...flow}};
+ return {a,c};
+};
+test('black-result rebuttal challenges the proposal, not the black target',()=>{
+ const {a,c}=counterFixture(),s=counterVM({records:{s:a}});
+ const l=s({id:3},c);assert.match(l,/別の人D、占いAが真と決まったわけじゃない/);
+ assert.match(l,/グレーBを処刑するのは早い/);
+ assert.doesNotMatch(l,/処刑候補に考えたい/);
+ assert.match(s({id:2},c),/僕を処刑するのは早い/);
+ assert.match(counterVM({records:{s:a},young:true})({id:3},c),/ほかの話も聞きたい/);
+});
+test('black rebuttal is suppressed without matching public grounds, or when it challenges the speaker’s own report',()=>{
+ const {a,c}=counterFixture(),s=counterVM({records:{s:a}});
+ assert.equal(s({id:1},c),'');assert.equal(s({id:4},c),'');assert.equal(s({id:3},{...c,recipientId:1}),'');
+ assert.equal(s({id:3},{...c,replyTo:'unknown'}),'');
+ assert.equal(s({id:3},{...c,flow:{...c.flow,targets:[1]}}),'');
+ const bad={...a,flow:{...a.flow,publicGrounds:[{...report(),visibility:'private'}]}};
+ assert.equal(counterVM({records:{s:bad}})({id:3},c),'');
+});
+test('production plan gates qualifications and render dispatches before generic flow',()=>{
+ assert.match(html,/if\(c.variant==='blackQualification'&&!q810BlackCounterFacts\(p,c\)\)return null/);
+ const i=html.indexOf("const q84PreviousText=discussionText;");
+ const j=html.indexOf("if(c.variant==='blackQualification')return q810BlackCounterText(p,c);",i);
+ const k=html.indexOf('if(flow){',i);
+ assert(i>=0&&i<j&&j<k);
+});

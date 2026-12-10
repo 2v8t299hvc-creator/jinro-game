@@ -29,8 +29,8 @@ test('production renderer is wired to the helper',()=>{
 });
 
 const counterFn=html.slice(html.indexOf('function q810BlackCounterFacts('),html.indexOf('function q84Plan(p,c)'));
-const counterVM=({records={},young=false,seerResults=[]}={})=>vm.runInNewContext(counterFn+';q810BlackCounterText',{
- q84Event:id=>records[id],q4PolicyOf:e=>e?.flow??null,byId:id=>names[id]?{id}:null,state:{day:3,publicRecords:{seerResults}},
+const counterVM=({records={},young=false,seerResults=[],claimants=[]}={})=>vm.runInNewContext(counterFn+';q810BlackCounterText',{
+ q84Event:id=>records[id],q4PolicyOf:e=>e?.flow??null,byId:id=>names[id]?{id,claimed:claimants.includes(id)?'seer':null}:null,state:{day:3,publicRecords:{seerResults}},
  q4Name:(p,id)=>id===p.id?'僕':names[id],q84Young:()=>young
 });
 const counterFixture=()=>{
@@ -145,7 +145,7 @@ test('a seer claimant gives a distinct rebuttal only when their own published wh
  }
  assert.doesNotMatch(say([white],{id:3,claimed:null}),/自分は2日目/);
  assert.doesNotMatch(say([white,{...white,black:true}]),/自分は2日目/);
- assert.match(html,/c\.weight\*=proof\?1\.4:\.7/);
+ assert.match(html,/c\.weight\*=ownProof\?1\.4:proof\?1\.1:\.7/);
 });
 
 test('first-day CO entry uses only day, public seer count and actual living claims',()=>{
@@ -212,4 +212,20 @@ test('three gray candidate slots are for distinct public suspects, not three obs
  assert.equal(out.find(c=>c.proposalKind==='grayEvidence').publicGrounds[0].snapshot.sourceEventIds[0],1);
  pub.context.seerRows=[]; observed.unshift(...observed.splice(7,3),row(5,1));
  assert.equal(JSON.stringify(candidates(players[0],pub,{},decision,{},{}).filter(c=>c.proposalKind==='grayEvidence').map(c=>c.targets[0])),JSON.stringify([2,3,4]));
+});
+
+test('third-party black rebuttal can cite a matching public white but not a hidden or invented result',()=>{
+ const {a,c}=counterFixture(),white={seerId:4,targetId:2,day:1,black:false};
+ const s=counterVM({records:{s:a},claimants:[4],seerResults:[white]});
+ const competing={type:'reportedResult',visibility:'public',source:{collection:'seerResults',snapshot:white}};
+ const quote=s({id:3},{...c,evidence:[competing]});
+ assert.match(quote,/別の人Dは1日目にグレーBへ白/);
+ assert.match(quote,/占いAの黒と食い違う/);assert.doesNotMatch(quote,/グレーBは村人|別の人Dが真/);
+ for(const fake of [{...competing,visibility:'private'},{...competing,source:{...competing.source,snapshot:{...white,day:4}}},{...competing,source:{...competing.source,snapshot:{...white,targetId:3}}},{...competing,source:null}]){
+   assert.match(s({id:3},{...c,evidence:[fake]}),/処刑するのは早い/);
+ }
+ const hidden=counterVM({records:{s:a},claimants:[4],seerResults:[{...white,visibility:'private'}]});
+ assert.match(hidden({id:3},{...c,evidence:[competing]}),/処刑するのは早い/);
+ const own=counterVM({records:{s:a},claimants:[3,4],seerResults:[white,{...white,seerId:3,day:2}]});
+ assert.match(own({id:3,claimed:'seer'},{...c,evidence:[competing]}),/自分は2日目/);
 });

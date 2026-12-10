@@ -7642,9 +7642,10 @@ discussionCandidates=observer=>{const list=quality4DiscussionCandidates(observer
  const pub=buildSpeechPublicInformation(),known=grayKnownEventIds(observer);const roleScores=state.deliberation?.evaluations?.[observer.id]?.roleScores?.seer||{};
  for(const source of state.discussion.events.filter(e=>e.day===state.day&&e.speakerId!==observer.id&&e.command==='propose'&&q4PolicyOf(e)?.proposalKind==='black'&&known.has(e.id))){const result=q4PolicyOf(source).publicGrounds?.find(e=>e.type==='reportedResult'),seerId=result?.source?.snapshot?.seerId;if(seerId==null||seerId===observer.id||pub.roles.roles.seer[seerId]?.status==='true'||(roleScores[seerId]??pub.roles.roles.seer[seerId]?.score??50)>50||state.discussion.events.some(e=>e.speakerId===observer.id&&e.replyTo===source.id))continue;const c=q4PolicySpeechCandidate(observer,{public:q4PolicyOf(source)},'rebut',source);c.variant='blackQualification';c.semanticReasonKey=JSON.stringify(['blackQualification',observer.id,source.id]);
  const facts=q810BlackCounterFacts(observer,c),split=facts&&q815OwnWhite(observer,facts.targetId);
- const proof=split&&pub.context.seerRows.find(({record})=>record.seerId===observer.id&&record.targetId===facts.targetId&&record.black===false&&record.day===split.day);
+ const ownProof=split&&pub.context.seerRows.find(({record})=>record.seerId===observer.id&&record.targetId===facts.targetId&&record.black===false&&record.day===split.day);
+ const proof=ownProof||q821CounterProof(observer,facts,pub);
  if(proof)c.evidence=[...(c.evidence||[]),{type:'reportedResult',visibility:'public',source:proof.source}];
- c.weight*=proof?1.4:.7;list.push(describeDiscussionSemantics(observer,c));}
+ c.weight*=ownProof?1.4:proof?1.1:.7;list.push(describeDiscussionSemantics(observer,c));}
  list.push(q5Speech(observer,'board',s,[q5Ref(s)]));if(s.countsKnown&&(s.night.peace||s.deathIds.length>=2))list.push(q5Speech(observer,'night',s,[q5Ref(s)]));
  for(const p of s.players.filter(p=>s.countsKnown&&p.claimed==='seer'&&p.id!==observer.id)){const view=q5View(p.id,pub);list.push(q5Speech(observer,'view',view,[q5Ref(s),...view.sourceRefs.map(source=>({type:'reportedResult',visibility:'public',source}))]));}
  const coherent=new Map();for(let c of list){if(c.command==='propose'&&!c.replyTo&&!q4PolicyOf(c)&&c.subjectId!=null){const chosen=state.deliberation?.policies?.[observer.id]?.domains.execution.first;if(!chosen||chosen.public.selection!=='person'||!chosen.targets.includes(c.subjectId))continue;const planned=q4PolicySpeechCandidate(observer,chosen);c={...planned,weight:Math.max(planned.weight,c.weight)};}const key=c.semanticReasonKey||discussionSemanticKey(c),previous=coherent.get(key);if(!previous||previous.weight<c.weight)coherent.set(key,c);}
@@ -8483,6 +8484,23 @@ function q815OwnWhite(observer,targetId,context=state){
  if(rows.some(x=>x.black))return null;
  return rows.at(-1)||null;
 }
+// A third party may cite only an indexed, public rival white about the same person.
+function q821CounterProof(observer,facts,pub){
+ if(!facts)return null;
+ return [...pub.context.seerRows].filter(({record:r})=>r.targetId===facts.targetId&&r.black===false&&
+  r.seerId!==observer.id&&r.seerId!==facts.seerId&&byId(r.seerId)?.claimed==='seer'&&
+  !['false','broken'].includes(pub.roles.roles.seer[r.seerId]?.status)&&q815OwnWhite(byId(r.seerId),facts.targetId)?.day===r.day)
+  .sort((a,b)=>b.record.day-a.record.day||a.record.seerId-b.record.seerId)[0]||null;
+}
+function q821QuotedWhite(observer,r,evidence){
+ return (evidence||[]).flatMap(e=>{
+  const src=e?.source,x=src?.snapshot;
+  if(e?.type!=='reportedResult'||e.visibility!=='public'||src?.collection!=='seerResults'||x?.black!==false||
+    x.targetId!==r.targetId||x.seerId===r.seerId||x.seerId===observer.id||!byId(x.seerId)||
+    q815OwnWhite(byId(x.seerId),r.targetId)?.day!==x.day)return [];
+  return [x];
+ })[0]||null;
+}
 function q810BlackCounterText(observer,c){
  const r=q810BlackCounterFacts(observer,c);if(!r)return '';
  const n=id=>q4Name(observer,id),to=n(r.proponentId),seer=n(r.seerId),target=n(r.targetId);
@@ -8490,6 +8508,11 @@ function q810BlackCounterText(observer,c){
  if(own){
    if(q84Young(observer))return `${to}、ぼくは${own.day}日目に${target}を白って言ったよ。${seer}の黒と食い違う。どっちの話も見てほしい。`;
    return `${to}、自分は${own.day}日目に${target}へ白を出した。${seer}の黒とは食い違っている。両方の公開結果を見比べてほしい。`;
+ }
+ const rival=q821QuotedWhite(observer,r,c.evidence);
+ if(rival){
+  if(q84Young(observer))return `${to}、${n(rival.seerId)}は${rival.day}日目に${target}を白って言ってたよ。${seer}の黒と、どっちの話も聞きたいな。`;
+  return `${to}、${n(rival.seerId)}は${rival.day}日目に${target}へ白を出している。${seer}の黒と食い違う。処刑を決める前に両方の結果を比べたい。`;
  }
  if(q84Young(observer))return `${to}、${seer}がほんものと決まってないよ。その黒だけで${target}を吊るのは早い。ほかの話も聞きたい。`;
  return `${to}、${seer}が真と決まったわけじゃない。その黒だけで${target}を処刑するのは早い。占い師の信用と本人の説明を比べたい。`;

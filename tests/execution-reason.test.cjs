@@ -62,3 +62,24 @@ test('production plan gates qualifications and render dispatches before generic 
  const k=html.indexOf('if(flow){',i);
  assert(i>=0&&i<j&&j<k);
 });
+
+test('inline reply quotes preserve original day and escape names and speech',()=>{
+ const start=html.indexOf('function discussionReplyReference('),end=html.indexOf('function discussionLogHTML(',start);
+ const fn=vm.runInNewContext(html.slice(start,end)+';discussionReplyReference',{
+  byId:id=>id===1?{name:'話者<1>'}:null,
+  escapeHtml:x=>String(x).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))
+ });
+ const e={id:'D5',replyTo:'D2',speakerId:2,day:3};
+ const source={id:'D2',command:'propose',speakerId:1,day:2,text:'候補 <A> & B'};
+ const rows=new Map([['D2',source]]);
+ const view=fn(e,rows,new Set(['D5']));
+ assert.match(view,/data-quote-for="D5" open/);
+ assert.match(view,/元の発言を見る.*2日目・話者&lt;1&gt;：候補 &lt;A&gt; &amp; B/);
+ assert.doesNotMatch(view,/<A>/);
+ assert.match(fn(e,new Map([['D2',{...source,command:'question'}]]),new Set()),/元の質問を見る/);
+ assert.equal(fn(e,new Map(),new Set()),'');
+ assert.equal(fn(e,rows,new Set()).includes(' open>'),false);
+ assert.equal(fn({...e,speakerId:1},rows,new Set()),'');
+ assert.equal(fn({...e,day:1},rows,new Set()),'');
+ assert.match(html,/row\.cls==='talk'&&\s*\(row\.visibility==null\|\|row\.visibility==='public'\)&&\(event\.visibility==null\|\|event\.visibility==='public'\)/);
+});

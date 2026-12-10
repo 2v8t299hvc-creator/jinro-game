@@ -119,7 +119,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .discussion-speaker{font-weight:800;color:#f2f5ff}.discussion-command{color:var(--accent);font-weight:600}
 .discussion-body{font-size:14px;line-height:1.65;margin-top:3px;overflow-wrap:anywhere}
 .discussion-context{font-size:11px;opacity:.65;margin-top:2px}
-.discussion-reference{font-size:11px;margin-top:4px;opacity:.8}.discussion-reference summary{cursor:pointer}
+.discussion-reference{font-size:12px;margin-top:4px;color:#c7d2fe}.discussion-reference summary{cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px 6px;line-height:20px}.discussion-reference blockquote{margin:0 0 4px;padding:5px 8px;border-left:2px solid var(--accent);line-height:1.6;overflow-wrap:anywhere}
 .system-log{font-size:12px;line-height:1.6;padding:3px 0;white-space:pre-wrap}
 .person-note-btn{grid-column:1/-1;justify-self:end;min-height:30px;padding:4px 10px;font-size:11px;background:transparent;border:1px solid var(--line)}
 .player-row.dead .person-note-btn{opacity:1}.notes-sheet{position:fixed;z-index:110;left:10px;right:10px;top:calc(12px + env(safe-area-inset-top));max-width:700px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);margin:0 auto;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:0 8px 40px #000a;overflow:auto}
@@ -6688,26 +6688,41 @@ function discussionLogEvent(row,legacyMap){
  // 旧ログは保存されたイベントと完全一致する場合だけ結び付ける。本文から名前を推測しない。
  const matches=legacyMap.get(row.msg);return matches?.length===1?matches[0]:null;
 }
-function discussionLogHTML(e){
+function discussionReplyReference(e,publicReplies,expanded){
+ const source=publicReplies.get(e.replyTo),speaker=source&&byId(source.speakerId);
+ if(!source||!speaker||source.id===e.id||source.speakerId===e.speakerId||
+    !Number.isInteger(source.day)||source.day<1||source.day>e.day||
+    typeof source.text!=='string'||!source.text.trim())return '';
+ const kind=source.command==='question'?'質問':'発言',open=expanded.has(e.id)?' open':'';
+ return `<details class="discussion-reference" data-quote-for="${escapeHtml(e.id)}"${open}><summary>元の${kind}を見る</summary><blockquote>${source.day}日目・${escapeHtml(speaker.name)}：${escapeHtml(source.text)}</blockquote></details>`;
+}
+function discussionLogHTML(e,publicReplies=new Map(),expanded=new Set()){
  const speaker=byId(e.speakerId);if(!speaker)return '';
  const recipient=discussionLogRecipient(e),target=recipient!=null?` » ${escapeHtml(byId(recipient).name)}`:'';
  const command=e.relation?.type==='supplement'?'補足':LOG_COMMAND_LABELS[e.command]||'発言';
  const about=(['question','answer','agree','rebut'].includes(e.command)||e.relation?.type==='supplement')&&e.subjectId!=null&&byId(e.subjectId)&&e.subjectId!==recipient?`<div class="discussion-context">話題：${escapeHtml(byId(e.subjectId).name)}</div>`:'';
- const source=state.discussion?.events.find(x=>x.id===e.replyTo),question=source?.command==='question'?source:null;
- const agreement=e.command==='agree'&&source&&source.speakerId!==e.speakerId?source:null;
- const reference=agreement?`<details class="discussion-reference"><summary>元の発言</summary><div>${escapeHtml(byId(agreement.speakerId)?.name||'')}：${escapeHtml(agreement.text)}</div></details>`:question?`<details class="discussion-reference"><summary>元の質問</summary><div>${escapeHtml(byId(question.speakerId)?.name||'')}：${escapeHtml(question.text)}</div></details>`:'';
+ const reference=discussionReplyReference(e,publicReplies,expanded);
  return `<div class="discussion-row"><div class="discussion-head"><span class="discussion-speaker">${escapeHtml(speaker.name)}</span><span class="discussion-command">${command}${target}</span></div>${about}<div class="discussion-body">${escapeHtml(e.text)}</div>${reference}</div>`;
 }
 renderLog=()=>{
  if(!state)return;renderLogFilterOptions();const legacy=new Map();
  for(const e of state.discussion?.events||[]){const speaker=byId(e.speakerId);if(!speaker)continue;const key=`${speaker.name}【${DISCUSSION_LABELS[e.command]}】：「${e.text}」`;if(!legacy.has(key))legacy.set(key,[]);legacy.get(key).push(e);}
  const filter=state.logPersonFilterId,person=filter!=null&&filter!==''?byId(+filter):null;
- const rows=state.logs.map(row=>({row,event:discussionLogEvent(row,legacy)})).filter(({row,event})=>{
-  if(!person)return true;
-  return event?event.speakerId===person.id:q6LegacyLogSpeaker(row)===person.id;
- });
- $('#log').innerHTML=rows.length?rows.map(({row,event})=>event?discussionLogHTML(event):`<p class="system-log ${escapeHtml(row.cls||'')}">${escapeHtml(row.msg)}</p>`).join(''):'<p class="muted">この人物の発言はまだありません。</p>';
- $('#log').scrollTop=$('#log').scrollHeight;
+ const resolved=state.logs.map(row=>({row,event:discussionLogEvent(row,legacy)}));
+ // Only quote a speech actually shown in the public log, never a private result or memory.
+ const publicReplies=new Map(resolved.filter(({row,event})=>event&&row.cls==='talk'&&
+   (row.visibility==null||row.visibility==='public')&&(event.visibility==null||event.visibility==='public'))
+   .map(({event})=>[event.id,event]));
+ const rows=person?resolved.filter(({row,event})=>event?event.speakerId===person.id:q6LegacyLogSpeaker(row)===person.id):resolved;
+ const panel=$('#log'),bounds=panel.getBoundingClientRect();
+ const opened=[...panel.querySelectorAll('details[data-quote-for][open]')];
+ const expanded=new Set(opened.map(node=>node.dataset.quoteFor));
+ const anchor=opened.find(node=>{const r=node.getBoundingClientRect();return r.bottom>bounds.top&&r.top<bounds.bottom;});
+ const offset=anchor?.getBoundingClientRect().top;
+ panel.innerHTML=rows.length?rows.map(({row,event})=>event?discussionLogHTML(event,publicReplies,expanded):`<p class="system-log ${escapeHtml(row.cls||'')}">${escapeHtml(row.msg)}</p>`).join(''):'<p class="muted">この人物の発言はまだありません。</p>';
+ const replacement=anchor&&[...panel.querySelectorAll('details[data-quote-for][open]')].find(node=>node.dataset.quoteFor===anchor.dataset.quoteFor);
+ if(replacement)panel.scrollTop+=replacement.getBoundingClientRect().top-offset;
+ else panel.scrollTop=panel.scrollHeight;
 };
 
 let notesEditor=null;
@@ -7450,7 +7465,7 @@ commitDiscussionSpeech=(observer,c)=>{const flow=q4PolicyOf(c),a=c.topic?.detail
  return e;
 };
 const q3PolicyLog=discussionLogHTML;
-discussionLogHTML=e=>{const html=q3PolicyLog(e),f=q4PolicyOf(e);if(!f)return html;const label=LOG_COMMAND_LABELS[e.command],domain=f.domain==='execution'?'処刑':f.domain==='guard'?'護衛':'方針';return html.replace(label+' »',label+'（'+domain+'） »').replace('>'+label+'<','>'+label+'（'+domain+'）<');};
+discussionLogHTML=(e,...args)=>{const html=q3PolicyLog(e,...args),f=q4PolicyOf(e);if(!f)return html;const label=LOG_COMMAND_LABELS[e.command],domain=f.domain==='execution'?'処刑':f.domain==='guard'?'護衛':'方針';return html.replace(label+' »',label+'（'+domain+'） »').replace('>'+label+'<','>'+label+'（'+domain+'）<');};
 const q3PolicyPublic=discussionPublicEvent;
 discussionPublicEvent=e=>({...q3PolicyPublic(e),flowPolicy:e.flowPolicy,argumentAssessmentId:e.argumentAssessmentId});
 function q4ValidSaved(value){

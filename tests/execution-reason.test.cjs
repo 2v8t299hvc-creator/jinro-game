@@ -170,3 +170,23 @@ test('limited seer request no-response feedback is public, same-day and never as
  assert.doesNotMatch(guide(1,[],[{day:1}]),/応じた人はいません/);
  assert.match(html,/【黒出し占い師CO】呼びかけに応じた人はいません。黒判定がないと決まったわけではありません。/);
 });
+
+test('seer comparison groups public opposite reports by living target and never consults private fields',()=>{
+ const start=html.indexOf('function q819SeerSplits('),end=html.indexOf('function renderClaimBoard()',start);
+ const [splits,render]=vm.runInNewContext(html.slice(start,end)+';[q819SeerSplits,q819SeerComparisonHTML]',{
+  escapeHtml:s=>s.replace(/</g,'&lt;').replace(/>/g,'&gt;')});
+ const people=[{id:1,name:'占A',alive:true},{id:2,name:'占B',alive:true},{id:3,name:'対象<丙>',alive:true},{id:4,name:'死亡',alive:false}];
+ for(const p of people){Object.defineProperty(p,'role',{get(){throw Error('private role')}});Object.defineProperty(p,'seerResults',{get(){throw Error('private row')}});}
+ const seers=people.slice(0,2), b={seerId:1,targetId:3,day:1,black:true}, w={seerId:2,targetId:3,day:2,black:false};
+ assert.equal(splits(people,seers,[b,{...w,visibility:'private'}],2).length,0);
+ assert.equal(splits(people,seers,[b,{...w,day:3}],2).length,0);
+ assert.equal(splits(people,seers,[b,{...w,seerId:1}],2).length,0);
+ assert.equal(splits(people,seers,[b,{...w,seerId:3}],2).length,0);
+ assert.equal(splits(people,seers,[{...b,targetId:4},{...w,targetId:4}],2).length,0);
+ const reports=[b,w,w,{...b,black:'true'}];
+ const grouped=splits(people,seers,reports,2);assert.equal(grouped.length,1);assert.equal(grouped[0][1].length,2);
+ const out=render({players:people,publicRecords:{seerResults:reports},day:2},seers,true);
+ assert.match(out,/seerSplitReview.* open/);assert.match(out,/対象&lt;丙&gt;.*占A 1日目 ● 黒.*占B 2日目 ○ 白/);
+ assert.match(out,/どちらが真かは断定しません/);
+ assert.match(html,/role==="seer"\?q819SeerComparisonHTML\(state,members,\$\("#seerSplitReview"\)\?\.open\)/);
+});

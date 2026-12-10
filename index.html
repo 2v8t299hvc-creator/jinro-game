@@ -39,6 +39,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 /* compact player UI */
 .claim-board{display:grid;gap:7px}
 .claim-card{background:#11151d;border:1px solid var(--line);border-radius:12px;padding:9px 10px}
+#seerSplitReview summary{cursor:pointer;min-height:28px;align-content:center;overflow-wrap:anywhere}
 .claim-head{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .claim-name{font-weight:800}
 .claim-role{color:var(--warn);font-size:12px}
@@ -1387,6 +1388,29 @@ function selectConfirmedPremiseTopic(observer,publicInfo,confirmedMap){
   }
   return null;
 }
+// A comparison of conflicting public reports, not a conclusion about roles.
+function q819SeerSplits(people,members,reports,day){
+ const livingIds=new Set(people.filter(p=>p.alive).map(p=>p.id));
+ const seers=new Set(members.map(p=>p.id)), groups=new Map();
+ for(const row of reports){
+  if(!row||(row.visibility!==undefined&&row.visibility!=='public')||
+     !seers.has(row.seerId)||!livingIds.has(row.targetId)||typeof row.black!=='boolean'||
+     !Number.isInteger(row.day)||row.day<1||row.day>day)continue;
+  if(!groups.has(row.targetId))groups.set(row.targetId,[]);
+  const rows=groups.get(row.targetId);
+  if(!rows.some(r=>r.seerId===row.seerId&&r.day===row.day&&r.black===row.black))
+   rows.push({seerId:row.seerId,day:row.day,black:row.black});
+ }
+ return [...groups].filter(([,rows])=>rows.some(a=>a.black&&rows.some(b=>!b.black&&b.seerId!==a.seerId)))
+   .sort(([a],[b])=>a-b);
+}
+function q819SeerComparisonHTML(s,members,open){
+ const rows=q819SeerSplits(s.players,members,s.publicRecords?.seerResults||[],s.day);
+ if(!rows.length)return '';
+ const name=id=>escapeHtml(s.players.find(p=>p.id===id)?.name??'不明');
+ return '<details id="seerSplitReview" class="claim-card"'+(open?' open':'')+'><summary>占いの白黒が割れた生存者：'+rows.length+'人</summary><p class="claim-results">公開された報告の比較です。どちらが真かは断定しません。</p>'+rows.map(([id,reports])=>
+   '<div class="claim-results"><strong>'+name(id)+'</strong><br>'+reports.sort((a,b)=>a.day-b.day||a.seerId-b.seerId).map(r=>name(r.seerId)+' '+r.day+'日目 '+(r.black?'● 黒':'○ 白')).join(' ／ ')+'</div>').join('')+'</details>';
+}
 function renderClaimBoard(){
   const role=state.claimTab||"seer";
   let members=[],label="";
@@ -1398,7 +1422,7 @@ function renderClaimBoard(){
   if(role==="villager"){members=state.players.filter(p=>p.villagerClaim===true&&!p.claimed);label="【村人CO者】"}
   document.querySelectorAll("[data-claimtab]").forEach(b=>b.classList.toggle("active",b.dataset.claimtab===role));
   if(!members.length){$("#claimBoard").innerHTML=`<div class="muted">${label} なし</div>`;return}
-  $("#claimBoard").innerHTML=`<div class="claim-role-label">${label}</div>`+members.map(p=>{
+  $("#claimBoard").innerHTML=`<div class="claim-role-label">${label}</div>`+(role==="seer"?q819SeerComparisonHTML(state,members,$("#seerSplitReview")?.open):"")+members.map(p=>{
     let detail="";
     if(role==="seer"||role==="medium"){const h=resultHistory(p);detail=h?`<div class="claim-results">${escapeHtml(h)}</div>`:""}
     else if(role==="knight"){const gh=(state.publicRecords?.guards||[]).filter(r=>r.knightId===p.id).map(r=>`${r.day}日 ${byId(r.targetId)?.name??"不明"}護衛`).join(" / ");detail=gh?`<div class="claim-results">${escapeHtml(gh)}</div>`:`<div class="claim-results muted">護衛記録なし</div>`}

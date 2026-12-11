@@ -8866,6 +8866,7 @@ function q84Plan(p,c){
  if(c.variant==='blackQualification'&&!q810BlackCounterFacts(p,c))return null;
  const refs=q84Evidence(c).filter(e=>e.type==='discussionStatement').map(e=>e.eventId),flow=q4PolicyOf(c),t=c.topic||c.topicForReason,summary=t?.details?.boardSummary;
  const plan={schemaVersion:1,purpose:null,referenceIds:refs};
+ if(c.variant==='changedBlack843')return q843RetractionText(p,c)?{...plan,purpose:'reviseExecution'}:null;
  if(c.variant==='conversationSummary'||c.summaryIds){const relation=q84Summary(c);return relation?{...plan,purpose:'compareDisagreement',summary:relation}:null;}
  if(c.variant==='noConclusion'&&!c.replyTo||t?.variant==='basicWait'||t?.variant==='morningInfo')return null;
  if(c.variant==='semanticSupplement'&&q84Evidence(c).every(e=>e.type==='discussionStatement'))return null;
@@ -9002,7 +9003,7 @@ function q842FreshBlackFacts(){
   verdicts.get(r.targetId).add(r.black);
  }
  for(const [id,claims] of verdicts)if(claims.size===1&&claims.has(false))nonWolf.add(id);
- return {nonWolf,broken:c.broken};
+ return {nonWolf,broken:c.broken,confirmed:c.confirmed,verdicts};
 }
 function q842BlackGroundAllowed(flow,context){
  if(flow?.domain!=='execution'||flow.proposalKind!=='black'||flow.targets?.length!==1)return true;
@@ -9019,12 +9020,66 @@ function q812EndorsementAllowed(p,c){
  return q812ExecutionFlowAllowed(flow,evaluation.keep)&&
    (flow.proposalKind!=='black'||q842BlackGroundAllowed(flow));
 }
+function q843PublicRetractionProof(p,original,publicRows,facts,context=state){
+ if(!p.alive||p.isSelf||hostile(p)||context.phase!=='day'||context.winner||
+   original?.command!=='propose'||original.speakerId!==p.id||original.day!==context.day||publicRows.get(original.id)!==original)return null;
+ const flow=q4PolicyOf(original),targetId=flow?.targets?.[0];
+ if(flow?.domain!=='execution'||flow.proposalKind!=='black'||flow.selection!=='person'||flow.targets.length!==1||
+   targetId===p.id||!context.players.some(x=>x.id===targetId&&x.alive))return null;
+ const black=flow.publicGrounds?.find(e=>e.type==='reportedResult'&&e.visibility==='public'&&
+  e.source?.collection==='seerResults'&&e.source.snapshot?.targetId===targetId&&e.source.snapshot.black===true);
+ if(!black||!discussionEvidenceValid([black]))return null;
+ const prior=context.deliberation?.boards?.[flow.boardId]?.facts;
+ if(!prior)return null;
+ // One public change of mind per speaker and target each day, even if the same black is proposed again.
+ if([...publicRows.values()].some(e=>e.day===context.day&&e.speakerId===p.id&&e.variant==='changedBlack843'&&e.subjectId===targetId))return null;
+ const colors=facts.verdicts.get(targetId);
+ if(colors?.size!==1||!colors.has(false))return null;
+ const rows=context.publicRecords?.seerResults||[];
+ const checked=rows.flatMap((r,index)=>r&&r.targetId===targetId&&r.black===false&&r.seerId!==p.id&&r.seerId!==black.source.snapshot.seerId&&
+   Number.isInteger(r.day)&&r.day>=1&&r.day<=context.day&&(r.visibility==null||r.visibility==='public')&&
+   !facts.broken.has(r.seerId)&&publiclyKnownRoleFor(r.seerId,facts.confirmed)==='seer'?
+     [{type:'reportedResult',visibility:'public',source:{collection:'seerResults',index,snapshot:{...r}}}]:[]);
+ const proof=checked.reverse().find(e=>{
+  const w=e.source.snapshot;
+  return !(prior.confirmed.some(x=>x.id===w.seerId&&x.role==='seer')&&
+    prior.records.seer.some(x=>x.snapshot?.seerId===w.seerId&&x.snapshot?.targetId===targetId&&x.snapshot?.black===false&&x.snapshot?.day===w.day&&(x.snapshot.visibility==null||x.snapshot.visibility==='public')));
+ });
+ return proof?{targetId,proof}:null;
+}
+function q843RetractionCandidate(p){
+ if(!p.alive||p.isSelf||hostile(p))return null;
+ const own=(state.discussion?.events||[]).filter(e=>e.day===state.day&&e.speakerId===p.id&&e.command==='propose'&&q4PolicyOf(e)?.proposalKind==='black');
+ if(!own.length)return null;
+ const pub=readPublicDiscussionLog().publicReplies,facts=q842FreshBlackFacts();
+ for(const old of own.slice().reverse()){
+  const material=q843PublicRetractionProof(p,old,pub,facts);if(!material)continue;
+  const {targetId,proof}=material,evidence=[discussionRef(old),proof];
+  return q85NewCandidate(p,{command:'organize',variant:'changedBlack843',subjectId:targetId,weight:.42,
+    topic:{kind:'information',variant:'changedBlack843',targetId,details:{priorId:old.id,evidence}},evidence});
+ }
+ return null;
+}
+function q843RetractionText(p,c){
+ const pub=readPublicDiscussionLog().publicReplies,old=pub.get(c.topic?.details?.priorId);
+ const grounded=q843PublicRetractionProof(p,old,pub,q842FreshBlackFacts());
+ if(!grounded||grounded.targetId!==c.subjectId||!c.evidence?.some(x=>x.type==='reportedResult'&&x.source?.index===grounded.proof.source.index&&discussionEvidenceValid([x])))return '';
+ const t=q4Name(p,grounded.targetId),a=q4Name(p,grounded.proof.source.snapshot.seerId);
+ switch(p.characterId){
+  case 'kaede':return `……さっき、${t}を吊るって言ったけど。${a}が真なら、あの白は無視できない。いったん取り下げたい。`;
+  case 'momiji':return `悪い、さっきの${t}吊りはナシだ。${a}が真で白を出してる。あの黒で押すのは違うな。`;
+  case 'melbon':return `先ほどの${t}への処刑案は取り下げます。${a}が真だと分かった以上、あの白を踏まえて考え直したいですね。`;
+  case 'wanunu_iii':return `${t}をつるっていったの、いったんやめるぞ。${a}がほんもので、しろをだしてたんだ。`;
+  default:return `${t}を黒で吊る案は取り下げるよ。真と分かった${a}の白を、もう一度ちゃんと考えたい。`;
+ }
+}
 function q85Purpose(p,c){
  if(!q812EndorsementAllowed(p,c))return null;
  if(!q85Allowed(c))return null;
  const t=c.topic||c.topicForReason,flow=q4PolicyOf(c),a=t?.details?.assessment;
  let purpose,effect;
- if(c.command==='defend'){purpose='protect';effect='reconsiderPressure';}
+ if(c.variant==='changedBlack843'){purpose='respond';effect='reviseExecution';}
+ else if(c.command==='defend'){purpose='protect';effect='reconsiderPressure';}
  else if(c.replyTo){purpose=c.command==='question'?'elicit':'respond';effect=c.command==='question'?'explainReason':'respondToStatement';}
  else if(c.variant==='positionQuestion'){purpose='elicit';effect='stateCurrentView';}
  else if(t?.variant==='divinationProposal85'){purpose='divination';effect='obtainResult';}
@@ -9106,6 +9161,7 @@ discussionCandidates=p=>{
   const topic={kind:'suspect',variant:'absentRoleClaim85',targetId:target.id,details:{role:target.claimed,certainty:'confirmedFalse',evidence}};
   const c=q85NewCandidate(p,{command:'suspect',subjectId:target.id,claim:'negative',variant:'absentRoleClaim85',topic,evidence,weight:.4});if(c&&!state.discussion.events.some(e=>e.day===state.day&&e.subjectId===target.id&&e.variant==='absentRoleClaim85'))list.push(c);
  }
+ const retraction=q843RetractionCandidate(p);if(retraction)list.push(retraction);
  list.push(...q85DivinationCandidates(p,pub,list));
  return list.filter(c=>!!q85Purpose(p,c)).map(c=>({...c,publicPurpose85:q85Purpose(p,c)}));
 };
@@ -9120,6 +9176,7 @@ const q85Text=discussionText;
 discussionText=(p,c)=>{
  const purpose=q85Purpose(p,c);if(!purpose)return '';
  const t=c.topic||c.topicForReason;
+ if(c.variant==='changedBlack843')return q843RetractionText(p,c);
  if(c.variant==='absentRoleClaim85')return `${morningName(p,c.subjectId)}の${roleName(t.details.role)}COは、配役と合わない。今回は${roleName(t.details.role)}がいないから${q84Young(p)?'だよ':'だ'}。`;
  if(t?.variant==='divinationProposal85')return q85DivinationText(p,c);
  if(c.variant==='positionQuestion'&&t?.details?.requestedRole85==='seer'){

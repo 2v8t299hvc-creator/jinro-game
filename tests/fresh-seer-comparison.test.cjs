@@ -17,3 +17,41 @@ test('excludes broken or inconsistent seers, and never renders a record not boun
  assert.equal(run([black,white],{},flow,[],new Set([0,1])).targetId,3);
  assert.equal(run([black,white],{},{...flow,action:'gray'}),null);
 });
+test('four in-character replies agree with the exact published disagreement without resolving the target',()=>{
+ const c=qa();
+ const lines=['kaede','momiji','melbon','wanunu_iii'].map(name=>c.answer({characterId:name,id:4}));
+ assert.equal(new Set(lines).size,4);
+ for(const line of lines){assert.match(line,/村人名/);assert.match(line,/占い甲.*(?:黒|くろ).*占い乙.*(?:白|しろ)|(?:黒|くろ).*占い甲.*(?:白|しろ).*占い乙/);assert.doesNotMatch(line,/本物|人狼だ|確定/);}
+ assert.match(lines[0],/^…….*まだ早い/);assert.match(lines[1],/聞こうぜ/);assert.match(lines[2],/うかがいましょう/);assert.match(lines[3],/きかせてくれ/);
+});
+test('reply falls back for off-topic, private, self, unbound, broken or stale information',()=>{
+ for(const change of [
+  x=>x.logs.clear(), x=>x.source.day=1, x=>x.source.speakerId=4, x=>x.source.command='organize',
+  x=>x.reply.recipientId=99, x=>x.reply.command='rebut',x=>x.reply.flow.action='gray',
+  x=>x.source.evidence[1].visibility='private',x=>x.source.evidence[1].source.index=0,x=>x.source.evidence.pop(),
+  x=>x.board.facts.brokenIds=[1],x=>x.board.facts.day=1,x=>x.rule.ok=false,
+  x=>x.state.publicRecords.seerResults[1]={...white,visibility:'private'},
+  x=>x.state.publicRecords.seerResults[1]={...white,day:3}
+ ]){
+  const c=qa();change(c);assert.equal(c.answer({characterId:'momiji',id:4}),'賛成。');
+ }
+ const c=qa();
+ assert.equal(c.answer({id:1,characterId:'momiji'}),'賛成。');
+ assert.equal(c.answer({id:3,characterId:'momiji'}),'賛成。');
+ assert.equal(c.answer({id:4,isSelf:true,characterId:'momiji'}),'賛成。');
+});
+function qa(){
+ const current={day:2,phase:'day',players:[...players,{id:4,alive:true}],
+  publicRecords:{seerResults:[{...black},{...white}]}};
+ const f=()=>({day:2,domain:'execution',action:'seerCompare',targets:[1,2],boardId:'board'});
+ const source={id:'p',day:2,command:'propose',speakerId:7,flow:f(),evidence:[0,1].map((index)=>({type:'reportedResult',visibility:'public',source:{collection:'seerResults',index}}))};
+ const reply={command:'agree',replyTo:'p',recipientId:7,flow:f()};
+ const board={facts:{day:2,brokenIds:[]}},logs=new Map([['p',source]]),rule={ok:true};
+ const part=html.slice(html.indexOf('function q841SeerAgreement('),html.indexOf('const q837PreviousText='));
+ const check=vm.runInNewContext(part+';q841SeerAgreement',{
+  state:current,q4PolicyOf:e=>e?.flow,readPublicDiscussionLog:()=>({publicReplies:logs}),classifyDiscussionRelation:()=>'support',
+  discussionEvidenceValid:()=>rule.ok,q4State:()=>({boards:{board}}),q837PublicSeerSplit:fn,
+  q4Name:(_,i)=>({1:'占い甲',2:'占い乙',3:'村人名'}[i])
+ });
+ return {answer:p=>check(p,reply,'賛成。'),logs,board,source,reply,rule,state:current};
+}

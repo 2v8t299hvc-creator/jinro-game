@@ -9197,8 +9197,38 @@ $('#exportPublicBoardBtn').onclick=()=>{
  catch(e){status.textContent='公開盤面を書き出せませんでした：'+e.message;}
 };
 
+// Ground agreement in the same pair of reports actually cited by the proposal.
+function q841SeerAgreement(p,c,fallback){
+ if(!fallback||c.command!=='agree'||!c.replyTo||p.isSelf||state.phase!=='day'||state.winner)return fallback;
+ const flow=q4PolicyOf(c);
+ if(flow?.action!=='seerCompare'||flow.day!==state.day)return fallback;
+ const source=readPublicDiscussionLog().publicReplies.get(c.replyTo), proposed=q4PolicyOf(source);
+ if(!source||source.command!=='propose'||source.day!==state.day||source.speakerId===p.id||
+    source.speakerId!==c.recipientId||proposed?.action!=='seerCompare'||proposed.domain!==flow.domain||
+    classifyDiscussionRelation(source,c)!=='support')return fallback;
+ const refs=(source.evidence||[]).filter(e=>e.type==='reportedResult'&&e.visibility==='public'&&e.source?.collection==='seerResults');
+ if(refs.length!==2||!discussionEvidenceValid(refs))return fallback;
+ const current=q4State().boards[flow.boardId];
+ if(!current?.facts||current.facts.day!==state.day)return fallback;
+ const split=q837PublicSeerSplit(state,flow,current.facts.brokenIds||[],new Set(refs.map(e=>e.source.index)));
+ if(!split)return fallback;
+ const ti=split.targetId,bi=split.black.r.seerId,wi=split.white.r.seerId;
+ // A speaker involved in the result should not speak of themselves in the third person.
+ if([ti,bi,wi].includes(p.id))return fallback;
+ const t=q4Name(p,ti),b=q4Name(p,bi),w=q4Name(p,wi);
+ switch(p.characterId){
+  case 'kaede':return `……${t}は、${b}が黒で、${w}が白。片方だけ信じるのは、まだ早いと思う。`;
+  case 'momiji':return `そこだよな！ ${t}に黒を出したのは${b}、白は${w}だ。二人に理由を聞こうぜ！`;
+  case 'melbon':return `${t}に黒を出したのは${b}、白を出したのは${w}ですね。お二人の見方を順にうかがいましょう。`;
+  case 'wanunu_iii':return `${t}に、${b}はくろ、${w}はしろっていったぞ。ふたりとも、りゆうをきかせてくれ！`;
+  default:return fallback+`${t}には${b}が黒、${w}が白を出している。まず、その違いを聞きたい。`;
+ }
+}
 const q837PreviousText=discussionText;
-discussionText=(p,c)=>q837SeerProposalText(p,c,q837PreviousText(p,c));
+discussionText=(p,c)=>{
+ const base=q837SeerProposalText(p,c,q837PreviousText(p,c));
+ return q841SeerAgreement(p,c,base);
+};
 
 $("#loadBtn").onclick=load;
 $("#debugBtnTop").onclick=()=>{const panel=$("#debugPanel");panel.classList.toggle("hidden");if(!panel.classList.contains("hidden")){renderDebug();q81RenderSaveStatus();}};

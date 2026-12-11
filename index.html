@@ -6823,13 +6823,13 @@ function discussionLogEvent(row,legacyMap){
  // 旧ログは保存されたイベントと完全一致する場合だけ結び付ける。本文から名前を推測しない。
  const matches=legacyMap.get(row.msg);return matches?.length===1?matches[0]:null;
 }
-function discussionReplyReference(e,publicReplies,expanded){
+function discussionReplyReference(e,publicReplies,expanded,title=null){
  const source=publicReplies.get(e.replyTo),speaker=source&&byId(source.speakerId);
  if(!source||!speaker||source.id===e.id||source.speakerId===e.speakerId||
     !Number.isInteger(source.day)||source.day<1||source.day>e.day||
     typeof source.text!=='string'||!source.text.trim())return '';
  const kind=source.command==='question'?'質問':'発言',open=expanded.has(e.id)?' open':'';
- return `<details class="discussion-reference" data-quote-for="${escapeHtml(e.id)}"${open}><summary>元の${kind}を見る</summary><blockquote>${source.day}日目・${escapeHtml(speaker.name)}：${escapeHtml(source.text)}</blockquote></details>`;
+ return `<details class="discussion-reference" data-quote-for="${escapeHtml(e.id)}"${open}><summary>${title||`元の${kind}を見る`}</summary><blockquote>${source.day}日目・${escapeHtml(speaker.name)}：${escapeHtml(source.text)}</blockquote></details>`;
 }
 function discussionLogHTML(e,publicReplies=new Map(),expanded=new Set()){
  const speaker=byId(e.speakerId);if(!speaker)return '';
@@ -6906,15 +6906,25 @@ function renderExecutionKeepWarning(targetId){
  const warning=visible?publicExecutionKeepWarning(targetId,buildPublicExecutionEvaluation({id:-1})):'';
  note.hidden=!warning;note.textContent=warning;
 }
+// The three newest reactions can displace the actual proposal. Restore its
+// public text once, on demand, without lengthening the collapsed confirmation.
+function executionProposalReference(e,publicReplies,shown){
+ if(shown.has(e.replyTo))return '';
+ const quote=discussionReplyReference(e,publicReplies,new Set(),'元の処刑案を見る');
+ if(quote)shown.add(e.replyTo);
+ return quote;
+}
 function renderExecutionPublicReview(targetId){
  const root=$('#executionPublicReview'),rows=$('#executionPublicRows');
- const {reports,talk}=publicExecutionReview(state,targetId,readPublicDiscussionLog().publicReplies,q4PolicyOf);
+ const {publicReplies}=readPublicDiscussionLog();
+ const {reports,talk}=publicExecutionReview(state,targetId,publicReplies,q4PolicyOf);
+ const shown=new Set(talk.map(e=>e.id));
  root.open=false;root.hidden=!reports.length&&!talk.length;
  let html='';
  if(reports.length)html+='<b>占いCOからの報告</b>'+reports.map(r=>'<div>'+escapeHtml(byId(r.seerId).name)+' ・ '+r.day+'日目：'+(r.black?'黒':'白')+'</div>').join('');
  if(talk.length)html+='<b>今日の処刑案と反応（直近3件）</b>'+talk.map(e=>{
   const command={propose:'提案',agree:'賛成',rebut:'反論',defend:'擁護'}[e.command];
-  return '<div class="execution-comment"><b>'+escapeHtml(byId(e.speakerId).name)+'・'+command+'</b><br>'+escapeHtml(e.text)+'</div>';
+  return '<div class="execution-comment"><b>'+escapeHtml(byId(e.speakerId).name)+'・'+command+'</b><br>'+escapeHtml(e.text)+executionProposalReference(e,publicReplies,shown)+'</div>';
  }).join('');
  rows.innerHTML=html?html+'<p class="muted">COの真偽や処刑先を決めるものではありません。</p>':'';
 }

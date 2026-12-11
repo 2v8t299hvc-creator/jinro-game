@@ -97,6 +97,10 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 
 .log-head-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .log-head-row h2{margin-bottom:0}
+.public-question-review{margin:4px 0 10px;border:1px solid #d6d9dd;border-radius:8px;padding:0 8px}
+.public-question-review[hidden]{display:none}.public-question-review summary{cursor:pointer}
+.public-question-review>summary{min-height:44px;line-height:44px;overflow-wrap:anywhere;font-weight:700}
+.public-question-review [data-question-id]{padding:5px 0;border-top:1px solid #d6d9dd}
 #logPersonFilter{min-height:40px;max-width:180px;padding:7px 9px;border-radius:10px}
 
 .broken-badge{display:inline-block;margin-left:4px;padding:2px 6px;border-radius:999px;font-size:11px;font-weight:800;background:#b42318;color:#fff;vertical-align:middle}
@@ -225,6 +229,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
           <option value="">全員のログ</option>
         </select>
       </div>
+      <details id="openQuestionReview" class="public-question-review" hidden><summary id="openQuestionTitle">回答待ちの公開質問</summary><div id="openQuestionRows"></div></details>
       <div id="log" class="log collapsed"></div>
       <button id="logToggleBtn" class="log-toggle">ログを全部見る</button>
     </div>
@@ -6768,6 +6773,29 @@ function discussionLogHTML(e,publicReplies=new Map(),expanded=new Set()){
  const reference=discussionReplyReference(e,publicReplies,expanded);
  return `<div class="discussion-row"><div class="discussion-head"><span class="discussion-speaker">${escapeHtml(speaker.name)}</span><span class="discussion-command">${command}${target}</span></div>${about}<div class="discussion-body">${escapeHtml(e.text)}</div>${reference}</div>`;
 }
+function openPublicQuestions(context,publicReplies,lookup){
+ if(context.phase!=='day'||context.winner)return [];
+ const out=new Map();
+ for(const q of context.discussion?.questions||[]){
+  if(q.status!=='open'||!Number.isInteger(q.day)||q.day<Math.max(1,context.day-1)||q.day>context.day||!lookup(q.recipientId)?.alive)continue;
+  const event=publicReplies.get(q.eventId);
+  if(!event||event.command!=='question'||(event.visibility!=null&&event.visibility!=='public')||
+    event.day!==q.day||event.recipientId!==q.recipientId||!lookup(event.speakerId)||typeof event.text!=='string'||!event.text.trim())continue;
+  out.set(q.eventId,event);
+ }
+ return [...out.values()];
+}
+function renderPublicQuestionReview(publicReplies){
+ const review=$('#openQuestionReview'),panel=$('#openQuestionRows');if(!review||!panel)return;
+ const pending=openPublicQuestions(state,publicReplies,byId);
+ review.hidden=pending.length===0;
+ if(!pending.length){review.open=false;panel.innerHTML='';panel._questionHTML='';return;}
+ $('#openQuestionTitle').textContent='回答待ちの公開質問（'+pending.length+'件）';
+ const open=new Set([...panel.querySelectorAll('details[data-quote-for][open]')].map(e=>e.dataset.quoteFor));
+ // Preserve focus and a nested quote during unrelated log renders.
+ const html=pending.map(e=>`<div data-question-id="${escapeHtml(e.id)}"><small>${e.day}日目</small>${discussionLogHTML(e,publicReplies,open)}</div>`).join('');
+ if(panel._questionHTML!==html){panel.innerHTML=html;panel._questionHTML=html;}
+}
 renderLog=(forceNewest=false)=>{
  if(!state)return;renderLogFilterOptions();const legacy=new Map();
  for(const e of state.discussion?.events||[]){const speaker=byId(e.speakerId);if(!speaker)continue;const key=`${speaker.name}【${DISCUSSION_LABELS[e.command]}】：「${e.text}」`;if(!legacy.has(key))legacy.set(key,[]);legacy.get(key).push(e);}
@@ -6777,6 +6805,7 @@ renderLog=(forceNewest=false)=>{
  const publicReplies=new Map(resolved.filter(({row,event})=>event&&row.cls==='talk'&&
    (row.visibility==null||row.visibility==='public')&&(event.visibility==null||event.visibility==='public'))
    .map(({event})=>[event.id,event]));
+ renderPublicQuestionReview(publicReplies);
  const rows=person?resolved.filter(({row,event})=>event?event.speakerId===person.id:q6LegacyLogSpeaker(row)===person.id):resolved;
  const panel=$('#log'),bounds=panel.getBoundingClientRect();
  const opened=[...panel.querySelectorAll('details[data-quote-for][open]')];

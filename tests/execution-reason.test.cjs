@@ -250,3 +250,18 @@ test('a neutral reversal question requires two visible opinions from the same sp
  assert.equal(cast([a,b])(p,{...q,informationRequest:{kind:'statementDetail',sourceEventId:'D2'}}),'');
  assert.match(html,/const reversal=q822ReversalText\(p,c\);if\(reversal\)return reversal/);
 });
+
+test('pending-question review shows only real unanswered public rows, never private, answered or expired ones',()=>{
+ const fn=html.slice(html.indexOf('function openPublicQuestions('),html.indexOf('function renderPublicQuestionReview('));
+ const select=vm.runInNewContext(fn+';openPublicQuestions',{});
+ const mk=(id,day=3,o={})=>({id,day,speakerId:1,recipientId:2,command:'question',text:'理由は？',...o});
+ const seen=[mk('a'),mk('b',2),mk('old',1),mk('future',4),mk('private',3,{visibility:'private'}),mk('answer'),mk('hold'),mk('dead',3,{recipientId:3}),mk('fake',3,{command:'answer'}),mk('wrong'),mk('blank',3,{text:''})];
+ const q=seen.map(e=>({eventId:e.id,day:e.day,recipientId:e.id==='wrong'?3:e.recipientId,status:e.id==='answer'?'answered':e.id==='hold'?'held':'open'}));
+ q.push({eventId:'not-in-public-log',day:3,recipientId:2,status:'open'},q[0]);
+ const ctx={day:3,phase:'day',winner:null,discussion:{questions:q}};
+ const pics=new Map(seen.map(e=>[e.id,e])),who=i=>i<=3?{id:i,alive:i!==3}:null;
+ assert.equal(JSON.stringify(select(ctx,pics,who).map(e=>e.id)),JSON.stringify(['a','b']));
+ assert.equal(select({...ctx,phase:'night'},pics,who).length,0);
+ assert.equal(select({...ctx,winner:'村人陣営の勝利'},pics,who).length,0);
+ assert.match(html,/renderPublicQuestionReview\(publicReplies\);\n const rows=person/);
+});

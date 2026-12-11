@@ -88,6 +88,12 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .confirm-list{display:grid;gap:6px;margin:10px 0}
 .confirm-item{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
 .confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.execution-public-review{margin:4px 0 8px;border:1px solid var(--line);border-radius:9px;padding:0 8px;overflow-wrap:anywhere}
+.execution-public-review[hidden]{display:none}
+.execution-public-review summary{padding:7px 0;min-height:44px;align-content:center;cursor:pointer}
+#executionPublicRows{max-height:124px;max-height:min(124px,29dvh);overflow:auto;overscroll-behavior:contain;font-size:12px;padding:0 0 6px}
+#executionPublicRows .execution-comment{margin:4px 0 6px;border-left:2px solid var(--accent);padding-left:7px}
+@media(max-height:400px){.confirm-sheet:has(.execution-public-review:not([hidden])){max-height:calc(100dvh - 90px);overflow:auto}.confirm-sheet:has(.execution-public-review:not([hidden])) .confirm-actions{position:sticky;bottom:0;background:#141923;padding-top:4px}}
 
 .player-row.dimmed{opacity:.22;filter:saturate(.35)}
 .player-row.selectable{cursor:pointer;outline:1px solid transparent}
@@ -249,6 +255,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <div style="font-weight:800">処刑前の確認</div>
       <div id="confirmTarget" class="muted" style="margin-top:4px"></div>
       <div id="confirmInstructions" class="confirm-list"></div>
+      <details id="executionPublicReview" class="execution-public-review" hidden><summary>この人の公開材料</summary><div id="executionPublicRows"></div></details>
       <div class="confirm-actions">
         <button id="confirmExecuteBtn">確認して処刑</button>
         <button id="cancelExecuteBtn" class="secondary">戻る</button>
@@ -2197,6 +2204,7 @@ function showExecutionConfirmation(){
     ? items.map(x=>`<div class="confirm-item">${escapeHtml(x)}</div>`).join("")
     : `<div class="confirm-item muted">今夜の指示はありません</div>`;
 
+  renderExecutionPublicReview(p.id);
   $("#confirmSheet").classList.remove("hidden");
 }
 
@@ -6796,15 +6804,53 @@ function renderPublicQuestionReview(publicReplies){
  const html=pending.map(e=>`<div data-question-id="${escapeHtml(e.id)}"><small>${e.day}日目</small>${discussionLogHTML(e,publicReplies,open)}</div>`).join('');
  if(panel._questionHTML!==html){panel.innerHTML=html;panel._questionHTML=html;}
 }
-renderLog=(forceNewest=false)=>{
- if(!state)return;renderLogFilterOptions();const legacy=new Map();
+function readPublicDiscussionLog(){
+ const legacy=new Map();
  for(const e of state.discussion?.events||[]){const speaker=byId(e.speakerId);if(!speaker)continue;const key=`${speaker.name}【${DISCUSSION_LABELS[e.command]}】：「${e.text}」`;if(!legacy.has(key))legacy.set(key,[]);legacy.get(key).push(e);}
- const filter=state.logPersonFilterId,person=filter!=null&&filter!==''?byId(+filter):null;
  const resolved=state.logs.map((row,index)=>({row,index,event:discussionLogEvent(row,legacy)}));
  // Only quote a speech actually shown in the public log, never a private result or memory.
  const publicReplies=new Map(resolved.filter(({row,event})=>event&&row.cls==='talk'&&
    (row.visibility==null||row.visibility==='public')&&(event.visibility==null||event.visibility==='public'))
    .map(({event})=>[event.id,event]));
+ return {resolved,publicReplies};
+}
+function publicExecutionReview(context,targetId,publicReplies,policyOf){
+ const people=new Map((context.players||[]).map(p=>[p.id,p]));
+ const empty={reports:[],talk:[]};
+ if(context.phase!=='day'||context.winner||!people.get(targetId)?.alive)return empty;
+ const reports=[];
+ for(const r of context.publicRecords?.seerResults||[]){
+  if(!r||r.targetId!==targetId||people.get(r.seerId)?.claimed!=='seer'||
+    (r.visibility!=null&&r.visibility!=='public')||typeof r.black!=='boolean'||!Number.isInteger(r.day)||r.day<1||r.day>context.day)continue;
+  if(!reports.some(x=>x.seerId===r.seerId&&x.day===r.day&&x.black===r.black))reports.push({seerId:r.seerId,day:r.day,black:r.black});
+ }
+ reports.sort((a,b)=>b.day-a.day||a.seerId-b.seerId);
+ const eligible=[...publicReplies.values()].filter(e=>e&&e.day===context.day&&people.has(e.speakerId)&&
+    (e.visibility==null||e.visibility==='public')&&typeof e.text==='string'&&e.text.trim());
+ const named=new Set(eligible.filter(e=>{
+  const f=policyOf(e);
+  return e.command==='propose'&&f?.domain==='execution'&&f.day===context.day&&f.selection==='person'&&
+    Array.isArray(f.targets)&&f.targets.length===1&&f.targets[0]===targetId;
+ }).map(e=>e.id));
+ const talk=eligible.filter(e=>named.has(e.id)||named.has(e.replyTo)&&['agree','rebut','defend'].includes(e.command)).slice(-3);
+ return {reports:reports.slice(0,8),talk};
+}
+function renderExecutionPublicReview(targetId){
+ const root=$('#executionPublicReview'),rows=$('#executionPublicRows');
+ const {reports,talk}=publicExecutionReview(state,targetId,readPublicDiscussionLog().publicReplies,q4PolicyOf);
+ root.open=false;root.hidden=!reports.length&&!talk.length;
+ let html='';
+ if(reports.length)html+='<b>占いCOからの報告</b>'+reports.map(r=>'<div>'+escapeHtml(byId(r.seerId).name)+' ・ '+r.day+'日目：'+(r.black?'黒':'白')+'</div>').join('');
+ if(talk.length)html+='<b>今日の処刑案と反応（直近3件）</b>'+talk.map(e=>{
+  const command={propose:'提案',agree:'賛成',rebut:'反論',defend:'擁護'}[e.command];
+  return '<div class="execution-comment"><b>'+escapeHtml(byId(e.speakerId).name)+'・'+command+'</b><br>'+escapeHtml(e.text)+'</div>';
+ }).join('');
+ rows.innerHTML=html?html+'<p class="muted">COの真偽や処刑先を決めるものではありません。</p>':'';
+}
+renderLog=(forceNewest=false)=>{
+ if(!state)return;renderLogFilterOptions();
+ const filter=state.logPersonFilterId,person=filter!=null&&filter!==''?byId(+filter):null;
+ const {resolved,publicReplies}=readPublicDiscussionLog();
  renderPublicQuestionReview(publicReplies);
  const rows=person?resolved.filter(({row,event})=>event?event.speakerId===person.id:q6LegacyLogSpeaker(row)===person.id):resolved;
  const panel=$('#log'),bounds=panel.getBoundingClientRect();

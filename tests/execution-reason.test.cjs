@@ -265,3 +265,26 @@ test('pending-question review shows only real unanswered public rows, never priv
  assert.equal(select({...ctx,winner:'村人陣営の勝利'},pics,who).length,0);
  assert.match(html,/renderPublicQuestionReview\(publicReplies\);\n const rows=person/);
 });
+
+test('execution review uses public reports and linked named remarks, with no hidden plans or off-day/pool claims',()=>{
+ const fn=html.slice(html.indexOf('function publicExecutionReview('),html.indexOf('function renderExecutionPublicReview('));
+ const review=vm.runInNewContext(fn+';publicExecutionReview');
+ const flow={domain:'execution',day:3,selection:'person',targets:[2]};
+ const people=[{id:1,alive:true,claimed:'seer',role:'wolf'},{id:2,alive:true},{id:3,alive:true,role:'seer'},{id:4,alive:false,claimed:'seer'}];
+ const evidence=[{seerId:1,targetId:2,day:3,black:true},{seerId:4,targetId:2,day:2,black:false},
+  {seerId:1,targetId:2,day:3,black:true},{seerId:3,targetId:2,day:3,black:false},{seerId:1,targetId:2,day:3,black:false,visibility:'private'},
+  {seerId:1,targetId:2,day:4,black:false},{seerId:1,targetId:3,day:2,black:false}];
+ const e=(id,extra)=>({id,day:3,command:'propose',speakerId:1,text:id,flow,...extra});
+ const rows=[e('named'),e('linked',{command:'agree',speakerId:3,replyTo:'named'}),e('private',{visibility:'private'}),e('pool',{flow:{...flow,selection:'pool'}}),
+  e('other',{flow:{...flow,targets:[3]}}),e('yesterday',{day:2}),e('rebut',{command:'rebut',speakerId:4,replyTo:'named'}),
+  e('not-a-reply',{command:'answer',replyTo:'named'}),e('quoted-private',{command:'agree',replyTo:'private'})];
+ const ctx={day:3,phase:'day',players:people,publicRecords:{seerResults:evidence},deliberation:{policies:{secret:flow}}};
+ const map=new Map(rows.map(e=>[e.id,e])), result=review(ctx,2,map,e=>e.flow);
+ assert.deepEqual(JSON.parse(JSON.stringify(result.reports)),[{seerId:1,day:3,black:true},{seerId:4,day:2,black:false}]);
+ assert.equal(JSON.stringify(result.talk.map(e=>e.id)),JSON.stringify(['named','linked','rebut']));
+ assert.equal(review(ctx,2,new Map([['linked',map.get('linked')]]),e=>e.flow).talk.length,0);
+ assert.equal(review({...ctx,phase:'night'},2,map,e=>e.flow).reports.length,0);
+ assert.equal(review(ctx,4,map,e=>e.flow).talk.length,0);
+ assert.match(html,/renderExecutionPublicReview\(p.id\)/);
+ assert.match(html,/escapeHtml\(e.text\)/);
+});

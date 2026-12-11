@@ -7703,9 +7703,40 @@ grayQuestionGap=(e,context=state)=>{const flow=q4PolicyOf(e);if(!flow)return q3P
 function q4ValidDescriptor(flow,context=state){if(!flow)return false;const domain={gray:'execution',mediumRoll:'execution',catRun:'execution',seerCompare:flow.domain,broken:'execution',reconsider:'information',guardSeer:'guard',guardOther:'guard'};if(domain[flow.action]!==flow.domain||!['pool','person'].includes(flow.selection)||new Set(flow.targets||[]).size!==(flow.targets||[]).length)return false;const b=context.deliberation?.boards?.[flow?.boardId];return !!b&&flow.schemaVersion===1&&flow.day===b.facts.day&&['execution','guard','information'].includes(flow.domain)&&['gray','mediumRoll','catRun','seerCompare','broken','reconsider','guardSeer','guardOther'].includes(flow.action)&&Array.isArray(flow.targets)&&flow.targets.every(id=>b.facts.livingIds.includes(id))&&flow.certainty==='inferred'&&(!(flow.action==='mediumRoll'||flow.action==='seerCompare')||flow.targets.length>=2)&&(!(flow.action==='mediumRoll'||flow.action==='seerCompare'||flow.action==='guardSeer')||flow.targets.every(id=>b.facts.claims.some(c=>c.id===id&&c.role===(flow.action==='mediumRoll'?'medium':'seer'))))&&(flow.action!=='catRun'||flow.role==='cat'&&b.facts.counts.cat>0&&flow.targets.length>0&&b.facts.claims.filter(c=>c.role==='cat').length>=2&&flow.targets.every(id=>b.facts.claims.some(c=>c.id===id&&c.role==='cat')&&!b.facts.confirmed.some(c=>c.id===id&&c.role==='cat')))&& (flow.action!=='broken'||flow.targets.every(id=>b.facts.brokenIds.includes(id)))&&flow.key===JSON.stringify([flow.day,flow.domain,flow.action,flow.selection||'pool',flow.selection==='person'?flow.targets:[],flow.completeRoll||false])&&(!flow.completeRoll||flow.action==='mediumRoll'&&b.facts.slots>=flow.targets.length);}
 const q3PolicyEvidence=discussionEvidenceValid;
 discussionEvidenceValid=evidence=>q3PolicyEvidence(evidence)&&evidence.every(e=>e.type!=='publicPolicyBoard'||state.deliberation?.boards?.[e.boardId]&&JSON.stringify(state.deliberation.boards[e.boardId])===JSON.stringify(e.snapshot))&&evidence.every(e=>e.type!=='argumentAssessment'||state.deliberation?.argumentRecords?.[e.snapshot.key]&&JSON.stringify(state.deliberation.argumentRecords[e.snapshot.key].descriptor)===JSON.stringify(e.snapshot)&&e.snapshot.scope!=='withheld');
+// Name a split only when two eligible COs published opposite results today.
+function q837PublicSeerSplit(context,flow,broken=[],indices=null){
+ if(context.phase!=='day'||context.winner||flow?.action!=='seerCompare'||flow.day!==context.day||!Array.isArray(flow.targets))return null;
+ const people=new Map(context.players.map(p=>[p.id,p]));
+ const rows=(context.publicRecords?.seerResults||[]).flatMap((r,i)=>r&&
+  r.day===context.day&&typeof r.black==='boolean'&&(r.visibility==null||r.visibility==='public')&&
+  people.get(r.targetId)?.alive&&flow.targets.includes(r.seerId)&&people.get(r.seerId)?.alive&&
+  people.get(r.seerId)?.claimed==='seer'&&!broken.includes(r.seerId)?[{r,i}]:[]);
+ const usable=rows.filter(({r,i})=>(!indices||indices.has(i))&&!rows.some(x=>x.r.seerId===r.seerId&&x.r.targetId===r.targetId&&x.r.black!==r.black));
+ for(const a of usable.slice().reverse()){
+  const b=usable.slice().reverse().find(x=>x.r.targetId===a.r.targetId&&x.r.seerId!==a.r.seerId&&x.r.black!==a.r.black);
+  if(b){
+   const [black,white]=a.r.black?[a,b]:[b,a];return {targetId:a.r.targetId,black,white};
+  }
+ }
+ return null;
+}
+function q837SeerProposalText(p,c,original){
+ if(!original||c.command!=='propose'||c.replyTo)return original;
+ const flow=q4PolicyOf(c),refs=(c.evidence||[]).filter(e=>e.type==='reportedResult'&&e.visibility==='public'&&e.source?.collection==='seerResults');
+ if(flow?.action!=='seerCompare'||refs.length!==2||!discussionEvidenceValid(refs))return original;
+ const board=q4State().boards[flow.boardId];
+ const split=q837PublicSeerSplit(state,flow,board?.facts?.brokenIds||[],new Set(refs.map(e=>e.source.index)));
+ if(!split)return original;
+ const who=id=>q4Name(p,id);
+ return who(split.targetId)+'に、'+who(split.black.r.seerId)+'は黒、'+who(split.white.r.seerId)+'は白を出した。'+original;
+}
 function q4PolicySpeechCandidate(observer,policy,command='propose',source=null){
  const board=q4State().boards[policy.public.boardId],flow=JSON.parse(JSON.stringify(policy.public)),evidence=[q4BoardRef(board),...(source?[discussionRef(source)]:[])],topic={kind:'information',variant:command==='answer'?'flowAnswer':command==='question'?'flowReview':'flowPolicy',targetId:null,details:{certainty:'inferred',evidence,flow}};
  if(!source){const history=q4State().policies[observer.id]?.history||[],change=[...history].reverse().find(h=>h.domain===flow.domain&&h.before&&h.after?.key===flow.key&&h.before.action!==h.after.action&&['publicInformation','newDay','reasonedCounter'].includes(h.reason));if(change){const prior=q4State().boards[change.before.boardId],now=board.facts,old=prior?.facts;let reason=null;if(old){if(now.brokenIds.some(id=>!old.brokenIds.includes(id)))reason='新しく破綻が分かったので';else if(now.records.seer.length!==old.records.seer.length||now.records.medium.length!==old.records.medium.length)reason='新しい占い・霊媒結果が出たので';else if(JSON.stringify(now.claims)!==JSON.stringify(old.claims))reason='COの状況が変わったので';else if(JSON.stringify(now.livingIds)!==JSON.stringify(old.livingIds))reason='生存人数が変わったので';else if(change.reason==='reasonedCounter'&&change.counterIds.length)reason='別の進行案の根拠を聞いて';}if(reason){topic.details.policyChange={reason,before:change.before,sourceEventIds:change.counterIds};if(prior)evidence.push(q4BoardRef(prior));for(const id of change.counterIds){const ref=state.discussion.events.find(e=>e.id===id);if(ref)evidence.push(discussionRef(ref));}}}}
+ if(command==='propose'&&!source){
+  const split=q837PublicSeerSplit(state,flow,board?.facts?.brokenIds||[]);
+  if(split)for(const {r,i} of [split.black,split.white])evidence.push({type:'reportedResult',visibility:'public',source:{collection:'seerResults',index:i,snapshot:{...r}}});
+ }
  const stats=personalityProfile(observer)?.stats||{logic:3,assertiveness:3},weight=(command==='answer'?2.4:command==='question'?.12:command==='agree'?.17:command==='rebut'?.20:.13)*(.6+.12*stats.logic)*(.5+.1*stats.assertiveness);
  const c={command,subjectId:null,recipientId:source?.speakerId??null,replyTo:source?.id??null,claim:null,evidence,weight,topicForReason:source?topic:null,topic:source?null:topic,variant:topic.variant};
  if(command==='question'){const p=discussionProposition(source);c.questionRequest={schemaVersion:1,kind:'policyReview',aboutStatementId:source.id,subjectId:null,issue:p.issue,role:p.role,direction:p.direction,questionerId:observer.id,respondentId:source.speakerId};c.informationRequest=grayQuestionGap(source);}
@@ -9129,6 +9160,9 @@ $('#exportPublicBoardBtn').onclick=()=>{
  try{const file=createPublicViewpointExport(),url=URL.createObjectURL(new Blob([file.text],{type:'application/json;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download=file.filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);status.textContent='公開盤面を書き出したよ。計算機の「公開JSONを読み込む」で、このファイルを選んでね。';}
  catch(e){status.textContent='公開盤面を書き出せませんでした：'+e.message;}
 };
+
+const q837PreviousText=discussionText;
+discussionText=(p,c)=>q837SeerProposalText(p,c,q837PreviousText(p,c));
 
 $("#loadBtn").onclick=load;
 $("#debugBtnTop").onclick=()=>{const panel=$("#debugPanel");panel.classList.toggle("hidden");if(!panel.classList.contains("hidden")){renderDebug();q81RenderSaveStatus();}};

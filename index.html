@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.44</title>
+<title>個人用人狼アプリ v2.20.0-quality8.45</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.44">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.45">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.44";
+const GAME_VERSION="2.20.0-quality8.45";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -7663,6 +7663,22 @@ function q4PolicyMotive(observer,c,base,board){
  return {visibility:'private',goal,bonus};
 }
 function q4PolicyDescriptor(c,board){return {schemaVersion:1,day:board.facts.day,domain:c.domain,action:c.action,selection:c.selection||'pool',targets:[...c.targets],role:c.role??null,boardId:board.id,completeRoll:!!c.completeRoll,certainty:'inferred',key:JSON.stringify([board.facts.day,c.domain,c.action,c.selection||'pool',c.selection==='person'?c.targets:[],c.completeRoll||false])};}
+// Preserve an information source rather than the first confirmed name in seating order.
+function q845GuardKind(id,facts){
+ if(!facts.livingIds.includes(id)||facts.brokenIds.includes(id))return null;
+ const proven=facts.confirmed.find(x=>x.id===id)?.role,claim=facts.claims.find(x=>x.id===id)?.role;
+ if(proven==='medium')return 'confirmedMedium';
+ if(proven==='resonator')return 'resonator';
+ if(proven==='villager')return 'villager';
+ if(!proven&&claim==='medium')return 'mediumClaim';
+ return null;
+}
+function q845OtherGuard(people,facts,accept=()=>true){
+ const priority={confirmedMedium:4,resonator:3,mediumClaim:2,villager:1};
+ return people.filter(p=>p.alive&&p.claimed!=='seer'&&accept(p))
+  .map(p=>({p,kind:q845GuardKind(p.id,facts)})).filter(x=>x.kind)
+  .sort((a,b)=>priority[b.kind]-priority[a.kind]||a.p.id-b.p.id)[0]??null;
+}
 function q4PolicyCandidates(observer,pub,board,decision,outlook,credit){
  const f=board.facts,slots=f.slots,players=pub.context.people.filter(p=>p.alive),seer=players.filter(p=>p.claimed==='seer'&&!f.brokenIds.includes(p.id)),med=players.filter(p=>p.claimed==='medium'&&!f.brokenIds.includes(p.id)),publicExecution=buildPublicExecutionEvaluation(observer),keep=publicExecution.keep?.active?publicExecution.keep.keepId:null;
  const gray=players.filter(p=>p.id!==observer.id&&!p.claimed&&p.id!==keep&&!(pub.people.people[p.id]?.certaintyScope==='public'&&pub.people.people[p.id]?.wolfStatus==='nonWolf'));
@@ -7686,7 +7702,8 @@ function q4PolicyCandidates(observer,pub,board,decision,outlook,credit){
  add('reconsider','information',[],.02,.35+(margin<0?.25:0),.05,margin<0?.2:-.7,0);
  const guardSeers=seer.filter(p=>hostile(observer)||decision.roles.roles.seer[p.id]?.status!=='false');
  if(guardSeers.length){const ranked=[...guardSeers].sort((a,b)=>(decision.roles.roles.seer[b.id]?.score??50)-(decision.roles.roles.seer[a.id]?.score??50));const ids=guardSeers.length===1||pub.context.confirmed.has(ranked[0].id)?[ranked[0].id]:guardSeers.map(p=>p.id);add('guardSeer','guard',ids,0,.85,.15+(f.missingEnabled&&!f.missingExcludedRoles?.includes('seer')?.12:0),.2,0,{role:'seer',selection:ids.length===1?'person':'pool'});}
- const other=players.filter(p=>!seer.some(s=>s.id===p.id)&&(p.claimed==='medium'||pub.context.confirmed.has(p.id))&&!['cat','knight'].includes(p.claimed)&&!f.brokenIds.includes(p.id)&&(hostile(observer)||!p.claimed||decision.roles.roles[p.claimed]?.[p.id]?.status!=='false'));if(other.length)add('guardOther','guard',[other[0].id],0,.55,pub.context.confirmed.has(other[0].id)?.10:.25,.2,0,{role:other[0].claimed,selection:'person'});
+ const other=q845OtherGuard(players,f,p=>hostile(observer)||!p.claimed||decision.roles.roles[p.claimed]?.[p.id]?.status!=='false');
+ if(other)add('guardOther','guard',[other.p.id],0,.55,other.kind==='mediumClaim'?.25:.10,.2,0,{role:other.p.claimed,selection:'person'});
  return out;
 }
 function q4ReviewConditions(action){return action==='mediumRoll'?['newMediumResult','changedCapacity','newBreakdown']:action==='guardSeer'||action==='guardOther'?['newRoleClaim','newBreakdown','newConfirmation']:['newResult','newSuspicion','newBreakdown','changedCapacity'];}
@@ -8736,10 +8753,33 @@ function q84NightText(p,c,s){
  if(p.characterId==='wanunu_iii')return `${s.deathIds.length}人も、しんでるぞ。${cause.replaceAll('狐','きつね').replaceAll('狼','おおかみ').replaceAll('道連れ','まきぞえ')}。${comparison?comparison+'ぞ。':''}`;
  return `${s.deathIds.length}人も死んだんだ。${cause}。${comparison?comparison+(p.characterId==='momiji'?'んだよな！':'んだね。'):''}`;
 }
+function q845GuardText(p,f,facts){
+ if(f.action!=='guardOther'||f.targets.length!==1)return '';
+ const id=f.targets[0],kind=q845GuardKind(id,facts);if(!['confirmedMedium','resonator'].includes(kind))return '';
+ const medium=kind==='confirmedMedium',name=morningName(p,id);
+ if(id===p.id){
+  if(medium&&p.characterId==='momiji')return '俺を守ってくれると助かる！ 明日、今日吊った奴が狼だったか伝えられる。';
+  const first=CONVERSATION_FIRST_PERSON[p.characterId]||'僕';
+  if(['melbon','cortes','naminami'].includes(p.characterId))return medium?'明日も霊媒結果をお伝えしたいので、私の護衛もご検討ください。':'明日も議論をまとめる役として、私の護衛もご検討ください。';
+  if(q84Young(p))return medium?'あした、つった人のことを言いたい。ぼくもまもってほしいぞ。':'あしたも話をまとめるから、ぼくもまもってほしいぞ。';
+  return (medium?'明日、今日吊った人の結果を伝えたい。':'明日も村の話をまとめたい。')+first+'の護衛も考えてほしい。';
+ }
+ switch(p.characterId){
+  case 'kaede':return medium?`……${name}を守れないかな。今日吊った人が狼だったか、明日聞きたい。`:`……${name}を残せたら、明日も村の意見をまとめてもらえるかも。`;
+  case 'momiji':return medium?`明日、色を聞くなら${name}を守ってくれ！ 今日の吊りの答え合わせができるぞ。`:`${name}を守るのもアリだな。明日も村の意見をまとめてもらいたいぞ。`;
+  case 'melbon':return medium?`${name}の護衛をお願いします。今日処刑した方の霊媒結果を、明日伺いたいので。`:`${name}の護衛もご検討ください。明日も村の議論をまとめていただけますから。`;
+  case 'wanunu_iii':return medium?`${name}をまもってほしいぞ。きょうつった人がおおかみだったか、あしたきけるぞ。`:`${name}をまもるのはどうだ？ あしたも、みんなの話をまとめてほしいぞ。`;
+  case 'yamato':return medium?`${name}の護衛を頼む。今日吊った者の色は、明日の判断に要る。`:`${name}を守る手もある。明日、議論を散らさぬためだ。`;
+  case 'francois':return medium?`${name}を守るのはどうかな。今日の判断がどうだったか、明日きちんと確かめておきたいね。`:`${name}を残したいね。みんなの話を一度預かってくれる人がいると、明日も助かるよ。`;
+  case 'naminami':return medium?`明日は${name}に結果を聞きたいです！ 今日吊った人のこと、まだ分かりませんから。`:`${name}を守って、明日もみんなの考えを聞けるようにしませんか？`;
+  default:return medium?`${name}を護衛して、明日の霊媒結果を聞きたい。`:`${name}を護衛する手もあるね。明日も村の議論をまとめてもらいたい。`;
+ }
+}
 const q84PreviousFlow=q4FlowSentence;
 q4FlowSentence=(p,f)=>{
  if(!['guardSeer','guardOther'].includes(f.action))return q84PreviousFlow(p,f);
  const b=q4State().boards[f.boardId]?.facts;if(!b)return '';
+ const concrete=q845GuardText(p,f,b);if(concrete)return concrete;
  const ids=f.targets.filter(id=>b.livingIds.includes(id)),names=ids.map(id=>morningName(p,id)),young=q84Young(p),self=ids.includes(p.id)&&p.claimed==='seer';
  if(!ids.length)return f.action==='guardOther'?(young?'うらないの人とは別の人を、守ってほしい。':'今日は占い以外を守る方がいいと思う。'):'';
  const target=names.join(young?'か':'・');

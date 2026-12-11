@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.53</title>
+<title>個人用人狼アプリ v2.20.0-quality8.54</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.53">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.54">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.53";
+const GAME_VERSION="2.20.0-quality8.54";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -8616,8 +8616,9 @@ $('#importSaveFile').addEventListener('change',event=>{const input=event.target,
 // quality8.3: public report comparison and concise, character-specific presentation.
 // No role/trust/strategy coefficients are changed here.
 function q83CompareNight(observer,board,pub=buildSpeechPublicInformation()){
- const candidates=pub.context.people.filter(p=>p.alive&&p.claimed==='seer').map(p=>p.id),dead=new Set(board.deathIds);
- const reports=pub.context.seerRows.filter(r=>r.record.day===state.day&&candidates.includes(r.record.seerId)).map(r=>({
+ const candidates=pub.context.people.filter(p=>p.alive&&p.claimed==='seer'&&!pub.context.broken?.has(p.id)).map(p=>p.id),dead=new Set(board.deathIds);
+ const reports=pub.context.seerRows.filter(r=>r.record.day===state.day&&candidates.includes(r.record.seerId)&&
+  (r.record.visibility==null||r.record.visibility==='public')&&(r.source?.visibility==null||r.source.visibility==='public')).map(r=>({
   seerId:r.record.seerId,targetId:r.record.targetId,black:!!r.record.black,day:r.record.day,order:r.record.order??null,
   onCorpse:dead.has(r.record.targetId),publicStatus:pub.roles.roles.seer[r.record.seerId]?.status??'unknown',
   observerTrust:state.deliberation?.evaluations?.[observer.id]?.roleScores?.seer?.[r.record.seerId]??pub.roles.roles.seer[r.record.seerId]?.score??50,source:r.source
@@ -8685,8 +8686,25 @@ function q83ViewText(observer,s){
  };
  return (lines[observer.characterId]||lines.joshua)();
 }
+// A single white on a deceased person is not a cause of death, and silence is not a result.
+function q854MissingMorningText(p,cmp,night){
+ if(night.peace||night.catPairCertain||!night.combinations.some(r=>r.foxDeaths>0)||
+    cmp.pattern!=='oneCorpseWhite'||cmp.whiteSeerIds.length!==1||cmp.missingIds.length!==1)return '';
+ const source=cmp.whiteSeerIds[0],missing=cmp.missingIds[0];
+ if([source,missing].includes(p.id))return '';
+ const from=morningName(p,source),waiting=morningName(p,missing);
+ switch(p.characterId){
+  case 'kaede':return `……${from}は亡くなった人に白を出してる。でも、狐だったかはまだ分からない。${waiting}の結果も聞いてから考えない？`;
+  case 'momiji':return `${from}の白は死んだ人に出てる。でも呪殺で決まりってわけじゃないだろ。${waiting}、今朝の結果を聞かせてくれ！`;
+  case 'melbon':return `${from}の白は亡くなった方に出ていますね。それだけで呪殺とは言えません。${waiting}の今朝の結果も伺えますか。`;
+  case 'milk':return `${from}は、死んだ人に白って言ったね。まだ狐かは分からないよ。${waiting}は、だれを占ったの？`;
+  case 'wanunu_iii':return `${from}は、しんだ人にしろって言ったぞ。でも、きつねかはまだわからないぞ。${waiting}のけっかもききたい。`;
+  default:return `${from}は亡くなった人に白を出した。でもそれだけで呪殺とは決まらない。${waiting}の結果も聞きたい。`;
+ }
+}
 function q83NightText(observer,c,s){
  const comparison=c.topic.details.nightComparison||q83CompareNight(observer,s),night=s.night;
+ const pending=q854MissingMorningText(observer,comparison,night);if(pending)return pending;
  if(night.peace){const causes=night.peaceCauses;return q83Voice(observer,causes.includes('guard')&&causes.includes('foxAttack')?'平和は護衛成功か、狐を襲った結果と考えられる':causes.includes('guard')?'この配役での平和なら、護衛成功を考えたい':'死者が出ていない理由は、まだ絞れない');}
  let a,b='';
  if(night.catPairCertain)a=`今朝の${s.deathIds.length}死体は、猫又襲撃と人狼の道連れで説明できる`;
@@ -8696,7 +8714,7 @@ function q83NightText(observer,c,s){
  }
  if(comparison.pattern==='allSameCorpse')b='占い候補は全員、同じ死者に白を出しているので、それだけでは誰が真か比べられない';
  else if(comparison.pattern==='allDifferentCorpses')b='占い候補はそれぞれ死者に白を出しているので、占い先の違いも比べたい';
- else if(comparison.pattern==='oneCorpseWhite')b=`${q4Name(observer,comparison.whiteSeerIds[0])}だけが死者に白を出しているが、呪殺した証明にはならない`;
+ else if(comparison.pattern==='oneCorpseWhite')b=`今のところ${q4Name(observer,comparison.whiteSeerIds[0])}が死者に白を出しているが、呪殺した証明にはならない`;
  else if(comparison.pattern==='someCorpseWhite')b='死者への白を出した占い候補が複数いるので、その一致だけで真は選べない';
  else if(comparison.missingIds.length)b='まだ結果を出していない占い候補の話も聞きたい';
  else if((s.counts.cat||0)>0&&!night.catCoRequested&&!night.catPairCertain)b='猫又にもCOを求めて、情報を増やしたい';
@@ -8814,10 +8832,11 @@ function q84BoardText(p,s){
 function q84NightText(p,c,s){
  if(!['momiji','milk','wanunu_iii'].includes(p.characterId))return q83NightText(p,c,s);
  const cmp=c.topic.details.nightComparison||q83CompareNight(p,s),night=s.night,who=id=>morningName(p,id);
+ const pending=q854MissingMorningText(p,cmp,night);if(pending)return pending;
  if(night.peace)return p.characterId==='wanunu_iii'?'だれも、しんでないぞ。きのうのはなしも、もういちどかんがえるぞ。':'今日は誰も死んでないんだ。昨日の話も、もう一度考えたいな。';
  const curse=night.combinations.some(x=>x.foxDeaths>0),cat=night.combinations.some(x=>x.attack==='cat');
  const cause=night.catPairCertain?'猫を噛んで、狼も道連れになったんだ':curse&&cat?'狐を占ったか、猫を噛んで道連れになったか、どっちだろう':curse?'狐を占ったから、こんなに死んだのかもしれない':cat?'猫を噛んで、道連れになったんだと思う':'どうしてこんなに死んだのか、考えたい';
- let comparison=cmp.pattern==='allSameCorpse'?'占いの人たちはみんな、同じ死んだ人に白って言ってる':cmp.pattern==='allDifferentCorpses'?'占いの人たちはみんな死んだ人に白を出してるけど、占った相手は分かれてる':cmp.pattern==='oneCorpseWhite'?`${who(cmp.whiteSeerIds[0])}だけが、死んだ人に白って言ってる`:cmp.pattern==='someCorpseWhite'?'死んだ人に白って言ってる占いの人が何人かいる':cmp.missingIds.length?'まだ占いの結果を言ってない人の話も聞きたい':'';
+ let comparison=cmp.pattern==='allSameCorpse'?'占いの人たちはみんな、同じ死んだ人に白って言ってる':cmp.pattern==='allDifferentCorpses'?'占いの人たちはみんな死んだ人に白を出してるけど、占った相手は分かれてる':cmp.pattern==='oneCorpseWhite'?`いま聞いてるのは、${who(cmp.whiteSeerIds[0])}が死んだ人に白って言ったこと`:cmp.pattern==='someCorpseWhite'?'死んだ人に白って言ってる占いの人が何人かいる':cmp.missingIds.length?'まだ占いの結果を言ってない人の話も聞きたい':'';
  if(p.characterId==='wanunu_iii')return `${s.deathIds.length}人も、しんでるぞ。${cause.replaceAll('狐','きつね').replaceAll('狼','おおかみ').replaceAll('道連れ','まきぞえ')}。${comparison?comparison+'ぞ。':''}`;
  return `${s.deathIds.length}人も死んだんだ。${cause}。${comparison?comparison+(p.characterId==='momiji'?'んだよな！':'んだね。'):''}`;
 }
@@ -9275,8 +9294,17 @@ function q85Purpose(p,c){
  if(!q812EndorsementAllowed(p,c))return null;
  if(!q85Allowed(c))return null;
  const t=c.topic||c.topicForReason,flow=q4PolicyOf(c),a=t?.details?.assessment;
- let purpose,effect;
- if(c.variant==='changedBlack843'){purpose='respond';effect='reviseExecution';}
+ let purpose,effect,explicitTarget=null;
+ const morning=t?.details?.boardSummary;
+ if(c.command==='organize'&&morning?.kind==='night'&&morning.data.day===state.day){
+  const captured=t.details.nightComparison,live=q83CompareNight(p,morning.data),id=live.missingIds[0];
+  if(captured&&captured.missingIds[0]===id&&captured.whiteSeerIds[0]===live.whiteSeerIds[0]&&
+    q854MissingMorningText(p,captured,morning.data.night)&&q854MissingMorningText(p,live,morning.data.night)&&
+    !state.discussion.events.some(e=>e.day===state.day&&e.publicPurpose85?.desiredEffect==='obtainMorningReport'&&e.publicPurpose85.targetId===id)){
+   purpose='elicit';effect='obtainMorningReport';explicitTarget=id;
+  }
+ }
+ else if(c.variant==='changedBlack843'){purpose='respond';effect='reviseExecution';}
  else if(c.command==='defend'){purpose='protect';effect='reconsiderPressure';}
  else if(c.replyTo){purpose=c.command==='question'?'elicit':'respond';effect=c.command==='question'?'explainReason':'respondToStatement';}
  else if(c.variant==='positionQuestion'){purpose='elicit';effect='stateCurrentView';}
@@ -9288,7 +9316,7 @@ function q85Purpose(p,c){
  else if(c.command==='propose'&&['lynchProposal','gutLynch'].includes(t?.variant)){purpose='execution';effect='chooseExecution';}
  // Standalone summaries and white/fox exclusions are internal material, not a sixth speaking purpose.
  if(!purpose||!Q85_PURPOSES.includes(purpose))return null;
- return {schemaVersion:1,purpose,targetId:c.recipientId??c.subjectId??null,subjectId:c.subjectId??null,publicBasis:discussionEvidenceReferences(c.evidence||[]),desiredEffect:effect,replyTo:c.replyTo??null,...(flow?{targetIds:[...flow.targets],targetRole:flow.role??null,actionDomain:flow.domain}:{}),...(t?.details?.requestedRole85?{questionRole:t.details.requestedRole85}:{})};
+ return {schemaVersion:1,purpose,targetId:explicitTarget??c.recipientId??c.subjectId??null,subjectId:c.subjectId??null,publicBasis:discussionEvidenceReferences(c.evidence||[]),desiredEffect:effect,replyTo:c.replyTo??null,...(flow?{targetIds:[...flow.targets],targetRole:flow.role??null,actionDomain:flow.domain}:{}),...(t?.details?.requestedRole85?{questionRole:t.details.requestedRole85}:{})};
 }
 function q85NewCandidate(p,c){
  c.evidence??=[];c.recipientId??=null;c.replyTo??=null;c.claim??=null;

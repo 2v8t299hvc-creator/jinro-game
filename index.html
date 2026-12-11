@@ -3085,12 +3085,15 @@ function buildPrivateInfo(observer){
 // 公開基準と個人の役職信用。通常発言は個人判断で候補を選別し、根拠は公開基準で作る。
 const ROLE_TRUST_SCHEMA_VERSION=1;
 const ROLE_TRUST_WEIGHTS={publicMatch:12,privateMatch:8,knownNonWolfWhite:3,knownWolfBlack:3};
-function roleTrustPublicContext(){
+function roleTrustPublicContext(onlyCurrentReports=false){
   // 解決器の旧記録補完が保存前の実状態を書き換えないよう、公開記録のコピーで評価。
   const original=state;
   let truth,records;
   try{
     state={...original,publicRecords:JSON.parse(JSON.stringify(original.publicRecords||{}))};
+    if(onlyCurrentReports)
+      for(const key of ["seerResults","mediumResults"])state.publicRecords[key]=(state.publicRecords[key]||[]).filter(r=>r&&
+        (r.visibility==null||r.visibility==="public")&&typeof r.black==="boolean"&&Number.isInteger(r.day)&&r.day>=1&&r.day<=state.day);
     truth=solvePublicTruth();records=state.publicRecords;
   }finally{state=original;}
   const rows=collection=>(records[collection]||[]).map((r,index)=>({record:r,source:{
@@ -7901,7 +7904,9 @@ q4PolicyCandidates=(observer,pub,board,decision,outlook,credit)=>{
  if(!s.countsKnown)return candidates;
  const eligible=id=>id!==observer.id&&byId(id)?.alive&&!(keep?.active&&keep.keepId===id)&&!pub.context.confirmed.has(id);
  const reportCredit=id=>hostile(observer)?(id===observer.id&&observer.claimed==='seer'?Math.max(60,pub.roles.roles.seer[id]?.score??50):pub.roles.roles.seer[id]?.score??50):decision.roles.roles.seer[id]?.score??50;
- const strongBlack=pub.context.seerRows.filter(r=>r.record.black&&eligible(r.record.targetId)&&pub.roles.roles.seer[r.record.seerId]?.status!=='broken'&&!q5View(r.record.seerId,pub).contradictions.length&&reportCredit(r.record.seerId)>51).sort((a,b)=>reportCredit(b.record.seerId)-reportCredit(a.record.seerId));
+ const deny=hostile(observer)?null:q842FreshBlackFacts();
+ const strongBlack=pub.context.seerRows.filter(r=>r.record.black&&eligible(r.record.targetId)&&!deny?.nonWolf.has(r.record.targetId)&&!deny?.broken.has(r.record.seerId)&&
+   (r.record.visibility==null||r.record.visibility==='public')&&r.record.day<=state.day&&pub.roles.roles.seer[r.record.seerId]?.status!=='broken'&&!q5View(r.record.seerId,pub).contradictions.length&&reportCredit(r.record.seerId)>51).sort((a,b)=>reportCredit(b.record.seerId)-reportCredit(a.record.seerId));
  const events=grayCoreEvents(),material=rows.filter(r=>eligible(r.actorId)&&!byId(r.actorId).claimed&&(r.interpretation.direction==='deny'&&r.kind==='unexplainedChange'||r.kind==='repeatedDeferral')&&q827OpenGrayObservation(r,events,known,state));
  const addPerson=(id,kind,grounds,trust)=>{const c=candidates.find(c=>c.action==='gray');if(!c)return;const score=(hostile(observer)?pub.people.people[id]?.score:decision.people.people[id]?.score)??50,caught=kind==='black'?clamp((trust-40)/60,.25,.85):clamp((50-score)/50+.20,.2,.7),copy={...c,targets:[id],selection:'person',components:{...c.components,catchChance:caught,information:kind==='black'?.7:.6,risk:kind==='black'?1-caught:.42,personal:clamp((50-score)/50,-.5,.5)},publicGrounds:grounds,proposalKind:kind};copy.motive=q4PolicyMotive(observer,copy,{grayTargets:[id]},board);copy.components.strategy=copy.motive.bonus;copy.score=4*copy.components.catchChance+3*copy.components.information-4*copy.components.risk+2*copy.components.slack+2*copy.components.personal+copy.components.strategy+copy.components.counter;copy.public=q4PolicyDescriptor(copy,board);candidates.push(copy);};
  for(const r of strongBlack.filter((r,i,a)=>a.findIndex(x=>x.record.targetId===r.record.targetId)===i).slice(0,3)){const id=r.record.targetId,grounds=[{type:'reportedResult',visibility:'public',source:r.source}],behavior=material.find(x=>x.actorId===id);if(behavior)grounds.push(grayObservationEvidence(behavior));addPerson(id,'black',grounds,reportCredit(r.record.seerId));}
@@ -8987,11 +8992,32 @@ discussionProposition=(e,context=state,useStored=true)=>{
  return q85Proposition(e,context,useStored);
 };
 function q85CoEvidence(role=null){return (state.publicRecords.coEvents||[]).flatMap((r,index)=>r.kind==='claim'&&(!role||r.role===role)?[{type:'publicRoleClaim85',visibility:'public',source:{collection:'coEvents',index,snapshot:{...r}}}]:[]);}
+// Recheck a stored black proposal against the current public board, not a player's secret role.
+function q842FreshBlackFacts(){
+ const c=roleTrustPublicContext(true),verdicts=new Map(),nonWolf=new Set(c.knownVillageIds);
+ for(const {record:r} of [...c.seerRows,...c.mediumRows]){
+  const role=r.seerId!=null?'seer':'medium',id=r.seerId??r.mediumId;
+  if(c.broken.has(id)||publiclyKnownRoleFor(id,c.confirmed)!==role)continue;
+  if(!verdicts.has(r.targetId))verdicts.set(r.targetId,new Set());
+  verdicts.get(r.targetId).add(r.black);
+ }
+ for(const [id,claims] of verdicts)if(claims.size===1&&claims.has(false))nonWolf.add(id);
+ return {nonWolf,broken:c.broken};
+}
+function q842BlackGroundAllowed(flow,context){
+ if(flow?.domain!=='execution'||flow.proposalKind!=='black'||flow.targets?.length!==1)return true;
+ const id=flow.targets[0],facts=context||q842FreshBlackFacts();
+ if(facts.nonWolf.has(id))return false;
+ const source=flow.publicGrounds?.find(e=>e.type==='reportedResult'&&e.visibility==='public'&&e.source?.collection==='seerResults'&&e.source.snapshot?.targetId===id&&e.source.snapshot.black===true)?.source?.snapshot?.seerId;
+ return !facts.broken.has(source);
+}
 function q812EndorsementAllowed(p,c){
  const flow=q4PolicyOf(c);
  // Do not silence a question or rebuttal about an old proposal; stop only renewed endorsement.
- return !['propose','agree'].includes(c.command)||flow?.domain!=='execution'||hostile(p)||
-   q812ExecutionFlowAllowed(flow,buildPublicExecutionEvaluation(p).keep);
+ if(!['propose','agree'].includes(c.command)||flow?.domain!=='execution'||hostile(p))return true;
+ const evaluation=buildPublicExecutionEvaluation(p);
+ return q812ExecutionFlowAllowed(flow,evaluation.keep)&&
+   (flow.proposalKind!=='black'||q842BlackGroundAllowed(flow));
 }
 function q85Purpose(p,c){
  if(!q812EndorsementAllowed(p,c))return null;

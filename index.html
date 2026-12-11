@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.54</title>
+<title>個人用人狼アプリ v2.20.0-quality8.55</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.54">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.55">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.54";
+const GAME_VERSION="2.20.0-quality8.55";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -1582,12 +1582,40 @@ function reportFakeSeer(p,first=false,prepared=null){
   }
   p.lastReportedSeerCount=p.fakeSeerResults.length;
 }
-// 真偽共通の公表処理。初回の「結果なし」表示は真霊媒だけが行う従来仕様。
-function publishUnreadMediumResults(p,results,first,reportEmpty){
+// 初日の空情報は「処刑がまだない」ことだけ。真偽に関係なく、同じ人物なら同じ口調。
+function q855MediumOpeningLine(p,context=state){
+ if(context.day!==1||context.phase!=='day'||(context.publicRecords?.executions||[]).some(r=>r.day<=context.day))return '';
+ const lines={
+  kaede:'……まだ処刑はないし、結果は明日からだね。',
+  momiji:'まだ誰も吊ってないだろ。判定は明日、ちゃんと持ってくるぜ！',
+  melbon:'本日はまだ処刑がありませんので、判定は明日からお伝えします。',
+  milk:'まだだれもつってないから、結果は明日だよ。',
+  wanunu_iii:'まだだれもつってないぞ。こたえはあした言うぞ！',
+  joshua:'今日は僕からの結果はまだないよ。明日、分かったことを話すね。',
+  geode:'まだ吊りはないんだ。俺の出番は明日からだねえ。',
+  albert:'まだ処刑はない。私からの判定は明日以降だ。',
+  francois:'まだ結果が出る場面ではないね。明日、私から話そう。',
+  max:'今日はまだ結果なしだね。分かったら明日、僕から話すよ。',
+  cortes:'処刑が行われるまでは判定できません。明日お伝えしましょう。',
+  zaemon:'まだ処刑は行われておらぬ。余からの報告は明日じゃ。',
+  yamato:'まだ誰も処刑されておらぬ。拙者の判定は明日お伝えする。',
+  henry:'僕、まだ結果は持ってないんだ……。明日になったら話すね。',
+  dominic:'で、結果は明日だ。まだ誰も吊ってないからな。',
+  pattino:'まだ吊りなしね。じゃ、俺の結果は明日のお楽しみ。',
+  makimura:'吊りはまだだろ。判定の話は明日、俺からする。',
+  rixis:'今日見るべきなのは発言だ。俺の結果が出るのは明日だな。',
+  naminami:'ワタシからは、明日になったら結果をお伝えしますね。'
+ };
+ return lines[p.characterId]||'まだ処刑がないので、判定は明日からです。';
+}
+function publishUnreadMediumResults(p,results,first){
   if(!p.alive)return;
   if(first)log(`${p.name} が【霊媒師CO】しました。`,"claim",{speakerId:p.id});
   const unread=results.slice(p.lastReportedMediumCount||0);
-  if(!unread.length&&first&&reportEmpty){log(`${p.name}（霊媒師CO）：まだ霊媒結果はありません。`,"result",{speakerId:p.id});return}
+  if(!unread.length&&first){
+    const line=q855MediumOpeningLine(p);
+    if(line)log(`${p.name}（霊媒師CO）：${line}`,"result",{speakerId:p.id});
+  }
   unread.forEach(r=>{
     log(`${p.name}（霊媒師CO）：${byId(r.target).name} → ${r.black?"人狼":"人狼ではない"}`,"result",{speakerId:p.id});
     publishedMediumRecord(p,r.target,r.black,r.day);
@@ -1595,7 +1623,7 @@ function publishUnreadMediumResults(p,results,first,reportEmpty){
   p.lastReportedMediumCount=results.length;
 }
 function reportTrueMedium(p,first=false){
-  publishUnreadMediumResults(p,p.mediumResults,first,true);
+  publishUnreadMediumResults(p,p.mediumResults,first);
 }
 function ensureFakeMediumResults(p){
   if(!p.alive||!hostile(p))return;
@@ -1620,7 +1648,7 @@ function reportFakeMedium(p,first=false){
     const published=(state.publicRecords.mediumResults||[]).some(x=>x.mediumId===p.id&&x.targetId===r.target&&x.day===r.day);
     if(color!==null&&!published)r.black=color;
   }
-  publishUnreadMediumResults(p,p.fakeMediumResults,first,false);
+  publishUnreadMediumResults(p,p.fakeMediumResults,first);
 }
 
 function recordGuardInstruction(kind,targetId,recipients){

@@ -8880,16 +8880,31 @@ strategyCandidateGoal=(p,c,plan)=>{
  if(p.role==='madman')return c.subjectId===plan.protectId?'avoidPredictedWolfPressure':c.subjectId===plan.pressureId?'redirectPressure':'neutral';
  return p.role==='fox'?'divertDivination':'neutral';
 };
+// Two COs need not dominate every open question: use only a current clash or a meaningful public night comparison.
+function q830ScopeSeerQuestion(context,board,comparable){
+ if(!context)return false;
+ const members=context.people.filter(x=>x.alive&&x.claimed==='seer'&&!context.broken.has(x.id));
+ if(members.length<2)return false;
+ const reports=context.seerRows.filter(x=>x.source?.visibility==null||x.source.visibility==='public').map(x=>x.record);
+ const day=board?.day??context.day;
+ const recent=q819SeerSplits(context.people,members,reports,day)
+  .some(([,rows])=>rows.some(a=>a.day>=day-1&&rows.some(b=>b.black!==a.black&&b.seerId!==a.seerId)));
+ if(recent)return true;
+ return !!comparable&&board?.deathIds?.length>=2;
+}
 const q85Candidates=discussionCandidates;
 discussionCandidates=p=>{
  const pub=buildSpeechPublicInformation();let list=q85Candidates(p).filter(c=>!!q85Purpose(p,c));
- // Reuse the existing bounded current-view question, with explicit seer scope when there is a comparison.
- if(q85Role('seer').possible&&pub.context.people.filter(x=>x.alive&&x.claimed==='seer').length>=2)list=list.map(c=>{
+ if(q85Role('seer').possible&&list.some(c=>c.variant==='positionQuestion')){
+ const board=q5Board(),night=board.deathIds.length>=2?q83CompareNight(p,board,pub):null;
+ const comparable=night&&['allSameCorpse','allDifferentCorpses'].includes(night.pattern);
+ if(q830ScopeSeerQuestion(pub.context,board,!!comparable))list=list.map(c=>{
   if(c.variant!=='positionQuestion')return c;
-  const evidence=[...c.evidence],details={requestedRole85:'seer',evidence},board=q5Board();
-  if(board.deathIds.length>=2){const comparison=q83CompareNight(p,board,pub);details.nightCase85=comparison.pattern;details.boardId85=board.id;evidence.push(q5Ref(board),...comparison.reports.map(r=>({type:'reportedResult',visibility:'public',source:r.source})));}
+  const evidence=[...c.evidence],details={requestedRole85:'seer',evidence};
+  if(comparable){details.nightCase85=night.pattern;details.boardId85=board.id;evidence.push(q5Ref(board),...night.reports.map(r=>({type:'reportedResult',visibility:'public',source:r.source})));}
   return q85NewCandidate(p,{...c,evidence,topicForReason:{kind:'information',variant:'roleQuestion85',targetId:c.subjectId,details}});
  }).filter(Boolean);
+ }
  for(const q of state.discussion.questions.filter(q=>q.status==='open'&&q.recipientId===p.id)){
   const question=q84Event(q.eventId),requested=question?.topicForReason?.details?.requestedRole85;if(!requested)continue;
   list=list.filter(c=>c.replyTo!==question.id||c.variant!=='positionAnswer'||c.topicForReason?.details?.role===requested);

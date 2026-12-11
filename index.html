@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.51</title>
+<title>個人用人狼アプリ v2.20.0-quality8.52</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.51">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.52">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -8992,7 +8992,8 @@ function q850LiveSelfDefense(p,c,context=state,publicRows=readPublicDiscussionLo
  const follow=events.slice(index+1).filter(e=>e.speakerId===source.speakerId&&e.subjectId===p.id&&visible(e)&&
    ['answer','suspect','trust','propose','agree','rebut','defend'].includes(e.command)).map(e=>discussionProposition(e,context))
   .filter(e=>e.issue===base.issue&&e.role===base.role&&[base.direction,opposite].includes(e.direction)).at(-1);
- if(follow?.direction===opposite)return null;
+ // A newer public stance on this same issue replaces the earlier reply target, even when its direction is unchanged.
+ if(follow)return null;
  return base.issue;
 }
 function q850DefenseText(p,c,issue){
@@ -9003,6 +9004,20 @@ function q850DefenseText(p,c,issue){
   case 'melbon':return `${who}、私を疑っている点は分かりました。判断材料を一つずつ確かめさせていただけますか。`;
   case 'milk':return `${who}、ぼくの話で、へんだなって思ったところがあった？ そこならちゃんと話すよ。`;
   case 'wanunu_iii':return `${who}、ぼくはそれにはうなずけないぞ。どこがあやしかったか、いっしょに確かめよう。`;
+  case 'joshua':return `${who}、僕を疑うのはいい。どの話からそう思ったのか、そこを聞かせて。`;
+  case 'geode':return `${who}、俺が怪しいってねえ。どこからその話になったんだい？`;
+  case 'albert':return `${who}、印象だけで話を終わらせる気はない。引っかかった発言を一つ挙げてくれ。`;
+  case 'francois':return `${who}、私の言葉をどう受け取ったのかな？　まずそこから話してみようか。`;
+  case 'max':return `${who}、僕を疑う理由は一つに絞れるかい？　そこから順に答えるよ。`;
+  case 'cortes':return `${who}、私の発言で筋が通らないと思われた箇所を、ひとつ教えていただけますか。`;
+  case 'zaemon':return `${who}よ、余を疑うなら申してみよ。どの言葉を聞いて、そう考えた？`;
+  case 'yamato':return `${who}、拙者の言で引っかかったところがあれば聞こう。そこは曖昧にせぬ。`;
+  case 'henry':return `${who}、僕の何が気になったんだろう……。話すのは苦手だけど、聞かれたことには答えるよ。`;
+  case 'dominic':return `${who}、俺か？　じゃあ聞くけどさ、どの発言でそう思ったんだ？`;
+  case 'pattino':return `${who}、俺が怪しい感じ？　どのへんでそう思ったか、ちょい聞いてもいい？`;
+  case 'makimura':return `${who}、俺の言い方が引っかかったのか、それとも考えのほうか。そこは分けて聞きたい。`;
+  case 'rixis':return `${who}、俺のどの発言と、何を照らして疑った？　同じものを見て話そう。`;
+  case 'naminami':return `${who}、ワタシの話で気になったところがあったんですね。よかったら、そこを一緒に見直しませんか？`;
  }
  if(issue==='execution')switch(p.characterId){
   case 'kaede':return `${who}、僕を吊る話は、まだ決めないでほしい。聞きたいことがあるなら、先に僕が答えるよ。`;

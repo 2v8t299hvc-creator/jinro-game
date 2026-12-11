@@ -22,7 +22,7 @@ test('defends only against current logged public statements about self, not secr
 test('later public reversal cancels defense only about the same person and issue; raised again restores',()=>{
  const accusation=make(),withdraw=make('wolf','deny',{id:'D2',command:'trust'});
  assert.equal(scene([accusation,withdraw]).check(),null);
- assert.equal(scene([accusation,withdraw,make('wolf','affirm',{id:'D3'})]).check(),'wolf');
+ assert.equal(scene([accusation,withdraw,make('wolf','affirm',{id:'D3'})]).check(),null);
  for(const x of [{day:3},{visibility:'private'},{subjectId:4},{speakerId:4},{command:'question'},{evidence:[{visibility:'private'}]}]){
   assert.equal(scene([accusation,{...withdraw,...x}]).check(),'wolf');
  }
@@ -35,4 +35,18 @@ test('four voices distinctly handle accusations, execution proposals, and CO dou
   assert.equal(new Set(lines).size,4);
   for(const line of lines){assert.match(line,/ハル/);assert.doesNotMatch(line,/LW|最後の狼|真確定/);}
  }
+});
+
+test('responds to the latest public statement even if the speaker repeats the same stance',()=>{
+ const first=make(),last=make('wolf','affirm',{id:'D2'}),s=scene([first,last]);
+ assert.equal(s.check(),null);
+ assert.equal(live(s.p,{...s.c,replyTo:'D2'},s.context,s.publicRows),'wolf');
+ const hidden=scene([first,{...last,visibility:'private'}]);assert.equal(hidden.check(),'wolf');
+});
+test('all 19 personalities can answer an accusation without declaring hidden facts',()=>{
+ const ids=['joshua','geode','albert','momiji','kaede','francois','melbon','milk','max','cortes','zaemon','yamato','henry','dominic','pattino','makimura','rixis','wanunu_iii','naminami'];
+ const lines=ids.map(characterId=>text({characterId},{recipientId:2},'wolf'));
+ assert.equal(new Set(lines).size,19);
+ for(const line of lines){assert.match(line,/ハル/);assert.doesNotMatch(line,/LW|最後の狼|真確定/);}
+ assert.match(lines[10],/余/);assert.match(lines[11],/拙者/);
 });

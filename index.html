@@ -1626,6 +1626,25 @@ function recordGuardInstruction(kind,targetId,recipients){
   state.publicRecords.guardInstructions.push({kind,day:state.day,resultDay:state.day+1,
     targetId,recipientIds:recipients.map(p=>p.id),order:nextPublicationOrder()});
 }
+// This is a player action, based on matching instructions rather than any actual knight role.
+function removeTonightGuardInstructions(game){
+ if(game.phase!=='day'||game.winner||!Array.isArray(game.publicRecords?.guardInstructions))return false;
+ const records=game.publicRecords.guardInstructions;
+ const mine=r=>r.day===game.day&&r.resultDay===game.day+1&&['hidden','public'].includes(r.kind)&&Array.isArray(r.recipientIds);
+ const current=records.filter(mine);if(!current.length)return false;
+ const latest=new Map();
+ for(const r of current)for(const id of r.recipientIds){
+   if(!latest.has(id)||(latest.get(id).order??-1)<=(r.order??-1))latest.set(id,r);
+ }
+ for(const p of game.players)if(latest.has(p.id)&&p.forcedGuardTarget===latest.get(p.id).targetId)p.forcedGuardTarget=null;
+ game.publicRecords.guardInstructions=records.filter(r=>!mine(r));
+ return true;
+}
+function revokeTonightGuardInstructions(){
+ if(!removeTonightGuardInstructions(state))return;
+ log('【護衛指示の取り消し】今夜の護衛指示を取り消しました。','system');
+ save();renderAll();
+}
 function guardInstructionForDay(p,day){
   return (state.publicRecords?.guardInstructions||[])
     .filter(r=>r.resultDay===day&&r.recipientIds.includes(p.id))
@@ -5966,10 +5985,13 @@ function openSeerMenu(){
 }
 function openGuardMenu(){
   if(state.phase!=="day"){log("護衛指示は昼のみ使えます。","system");return}
-  openActionSheet("護衛メニュー",[
+  const current=(state.publicRecords?.guardInstructions||[]).some(r=>r.day===state.day&&r.resultDay===state.day+1);
+  const options=[
     {id:"hiddenGuard",label:"潜伏護衛指示",run:hiddenGuardInstruction},
     {id:"publicGuard",label:"CO済騎士へ個別指示",run:publicGuardInstruction}
-  ])
+  ];
+  if(current)options.push({id:"revokeGuards",label:"今夜の護衛指示をすべて取り消す",run:revokeTonightGuardInstructions});
+  openActionSheet("護衛メニュー",options,current?'今夜の指示を出し直せます。取り消すと、騎士は通常の護衛判断に戻ります。':'今夜の護衛指示はありません。指示せず騎士に任せることもできます。');
 }
 function openFlowMenu(){
   openActionSheet("進行メニュー",[

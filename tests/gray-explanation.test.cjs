@@ -2,6 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const html=fs.readFileSync('index.html','utf8');
 const section=html.slice(html.indexOf('function q827OpenGrayObservation('),html.indexOf('const quality2EvidenceValid='));
 const open=vm.runInNewContext(section+';q827OpenGrayObservation',{
+ discussionQuestionRequest:e=>e.questionRequest,topicMatchesStoredGrayQuestion:(e,q)=>e.proposition.issue===q.issue&&e.proposition.role===q.role,
  discussionProposition:e=>e.proposition,grayMaterialRoots:e=>e.roots||[],graySpecificReason:e=>Array.isArray(e.roots)&&e.roots.length>0
 });
 const e=(id,changes={})=>({id,day:2,phase:'day',visibility:'public',speakerId:2,subjectId:3,command:'suspect',proposition:{issue:'wolf',role:null,direction:'affirm'},...changes});
@@ -25,11 +26,50 @@ test('do not dismiss an unresolved switch because of a private, different, repea
 test('new named execution proposals accept only visible known observation sources',()=>{
  assert.equal(run([{...before,visibility:'private'},reversal]),false);
  assert.equal(run([before,reversal],new Set([2])),false);
- assert.equal(run([before,reversal],new Set([1,2]),{...row,kind:'repeatedDeferral'}),true);
+ assert.equal(run([before,reversal],new Set([1,2]),{...row,kind:'repeatedDeferral'}),false);
  assert.match(html,/q827OpenGrayObservation\(r,events,known,state\)/);
  const body=html.slice(html.indexOf('function q89ExecutionReason('),html.indexOf('const q8PreviousFlow='));
  const reason=vm.runInNewContext(body+';q89ExecutionReason',{byId:id=>({2:'候補',3:'相手'})[id]});
  const say=r=>reason({id:5},{selection:'person',targets:[2],proposalKind:'grayEvidence',publicGrounds:[{type:'publicBehaviorObservation',visibility:'public',snapshot:r}]},id=>({2:'候補',3:'相手'})[id]);
  assert.match(say(row),/候補を処刑候補.*相手への意見/);
  assert.match(say({...row,targetId:99}),/前の意見/);
+});
+
+const ask=(id,subjectId)=>e(id,{speakerId:5,command:'question',subjectId,questionRequest:{kind:'reason',respondentId:2,subjectId,issue:'wolf',role:null}});
+const hold=(id,q)=>e(id,{command:'hold',subjectId:q.subjectId,replyTo:q.id});
+const answer=(id,q,patch={})=>e(id,{command:'answer',day:3,subjectId:q.subjectId,replyTo:q.id,roots:['new'],...patch});
+const a=ask(11,3),b=ask(13,4),c=ask(15,5);
+const ha=hold(12,a),hb=hold(14,b),hc=hold(16,c);
+const openHolds=(events,holds,known=new Set(events.map(e=>e.id)))=>run(events,known,{kind:'repeatedDeferral',actorId:2,sourceEventIds:holds.map(e=>e.id)});
+test('two distinct questions warrant asking for an explanation, but one repeated hold does not',()=>{
+ const ha2=hold(17,a);
+ assert.equal(openHolds([a,ha,b,hb],[ha,hb]),true);
+ assert.equal(openHolds([a,ha,ha2],[ha,ha2]),false);
+ assert.equal(openHolds([{...a,visibility:'private'},ha,b,hb],[ha,hb]),false);
+ assert.equal(openHolds([a,ha,b,hb],[ha,hb],new Set([12,13,14])),false);
+});
+test('a later concrete answer retires only its own known public question',()=>{
+ const reply=answer(18,b);
+ assert.equal(openHolds([a,ha,b,hb,reply],[ha,hb]),false);
+ assert.equal(openHolds([a,ha,b,hb,reply,c,hc],[ha,hb,hc]),true);
+ assert.equal(openHolds([a,ha,b,hb,reply],[ha,hb],new Set([11,12,13,14])),true);
+ for(const patch of [{visibility:'private'},{day:4},{speakerId:9},{replyTo:99},{subjectId:9},{roots:[]},{proposition:{...reply.proposition,issue:'fox'}}]){
+  assert.equal(openHolds([a,ha,b,hb,{...reply,...patch}],[ha,hb]),true,JSON.stringify(patch));
+ }
+});
+
+test('the same verified concern has character-specific phrasing and never turns into a role claim',()=>{
+ const body=html.slice(html.indexOf('function q89ExecutionReason('),html.indexOf('const q8PreviousFlow='));
+ const reason=vm.runInNewContext(body+';q89ExecutionReason',{byId:id=>({2:'候補',3:'相手'})[id]});
+ for(const entry of [row,{...row,kind:'repeatedDeferral'}]){
+  const ask={selection:'person',targets:[2],proposalKind:'grayEvidence',publicGrounds:[{type:'publicBehaviorObservation',visibility:'public',snapshot:entry}]};
+  const lines=['kaede','momiji','melbon','wanunu_iii'].map(characterId=>reason({id:5,characterId},ask,id=>({2:'候補',3:'相手'})[id]));
+  assert.equal(new Set(lines).size,4);
+  assert.match(lines[0],/^……候補/);assert.match(lines[1],/^俺は候補/);assert.match(lines[2],/うかがいませんか/);assert.match(lines[3],/^ぼくは、候補/);
+  for(const line of lines){assert.match(line,/候補/);assert.doesNotMatch(line,/確定|人狼|妖狐|LW/);}
+  if(entry.kind==='unexplainedChange')for(const line of lines)assert.match(line,/相手への/);
+  else for(const line of lines)assert.doesNotMatch(line,/相手への/);
+  const hidden={...ask,publicGrounds:ask.publicGrounds.map(x=>({...x,visibility:'private'}))};
+  assert.doesNotMatch(reason({id:5,characterId:'kaede'},hidden,id=>id===2?'候補':id===3?(()=>{throw Error('private names mentioned')})():'')||'',/相手への/);
+ }
 });

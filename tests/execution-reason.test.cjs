@@ -14,7 +14,7 @@ test('specific public black result identifies the reporter and is not asserted a
 });
 test('gray proposals distinguish changed opinion from deferral',()=>{
  const left=speech(3,f('grayEvidence',[behavior('unexplainedChange')]));assert.match(left,/グレーB.*意見を変えた理由/);
- const right=speech(3,f('grayEvidence',[behavior('repeatedDeferral')]));assert.match(right,/グレーB.*答えを何度か保留/);
+ const right=speech(3,f('grayEvidence',[behavior('repeatedDeferral')]));assert.match(right,/グレーB.*別々の質問への答えを、まだ聞けていない/);
  assert.notEqual(left,right);
 });
 test('no public matching fact means no named black or gray proposal',()=>{

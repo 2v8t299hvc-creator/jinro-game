@@ -1,12 +1,15 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
 const slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)+1));
-const note=vm.runInNewContext(slice('function publicExecutionKeepWarning(','function renderExecutionKeepWarning(')+';publicExecutionKeepWarning');
-test('execution warning distinguishes wolf-keep from a general endgame risk without blocking execution',()=>{
- const make=()=>({remainingWolves:{consistent:true,exactOne:true},fox:{possible:true},keep:{keepId:4,active:true}});
- const safe=make();assert.match(note(4,safe),/最後の人狼.*妖狐の勝利.*別の候補/);
- const urgent=make();urgent.keep.active=false;assert.match(note(4,urgent),/妖狐の勝利/);assert.doesNotMatch(note(4,urgent),/別の候補/);
- for(const variant of [s=>s.remainingWolves.consistent=false,s=>s.remainingWolves.exactOne=false,s=>s.fox.possible=false,s=>s.keep.keepId=7]){const s=make();variant(s);assert.equal(note(4,s),'');}
+const rule=vm.runInNewContext(slice('function publicExecutionFoxRule(','function renderExecutionKeepWarning(')+';publicExecutionFoxRule');
+test('execution confirmation uses only public starting setup, with no target or present role count',()=>{
+ const counts={fox:1,get wolf(){throw Error('wolf count consulted');},get remainingFoxes(){throw Error('remaining foxes consulted');}};
+ const note=rule(counts);
+ assert.equal(note,'妖狐が生存したまま人狼が全滅すると、妖狐の勝利になります。');
+ for(const id of [0,4,7,11])assert.equal(rule(counts,{targetId:id,isLastWolf:id===4}),note);
+ assert.equal(rule({fox:0}),'');assert.equal(rule(null),'');
+ const render=slice('function renderExecutionKeepWarning(', '// The three newest reactions');
+ assert.doesNotMatch(render,/buildPublicExecutionEvaluation|targetId|\.players|byId\(/);
 });
 test('hidden, future, or invalid black reports cannot make a publicly known final wolf',()=>{
  const roleMap=new Map([[1,'seer']]),people=Array.from({length:8},(_,id)=>({id,alive:id<6,claimed:id===1?'seer':null}));
@@ -16,8 +19,8 @@ test('hidden, future, or invalid black reports cannot make a publicly known fina
   state:{day:3},buildSpeechPublicInformation:()=>({context,roles:{roles:{seer:{1:{score:100}}}}}),publiclyKnownRoleFor:(id,m)=>m.get(id),byId:id=>({name:'P'+id})
  });
  for(const row of [make(4,3,'private'),make(4,4,'public'),make(4,3,'public',null),make(4,0,'public'),{...make(4,3,'public'),source:{visibility:'private'}}]){
-  context.seerRows=[make(6,2,'public'),make(7,2,'public'),row];const e=calc({id:0});assert.equal(e.remainingWolves.exactOne,false);assert.equal(note(4,e),'');
+  context.seerRows=[make(6,2,'public'),make(7,2,'public'),row];const e=calc({id:0});assert.equal(e.remainingWolves.exactOne,false);assert.equal(e.keep.keepId,null);
  }
  context.seerRows=[make(6,2,'public'),make(7,2,'public'),make(4,3,'public')];
- assert.match(note(4,calc({id:0})),/妖狐の勝利/);
+ assert.equal(calc({id:0}).keep.keepId,4);
 });

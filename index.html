@@ -2247,7 +2247,7 @@ function showExecutionConfirmation(){
     : `<div class="confirm-item muted">今夜の指示はありません</div>`;
 
   renderExecutionPublicReview(p.id);
-  renderExecutionKeepWarning(p.id);
+  renderExecutionKeepWarning();
   $("#confirmSheet").classList.remove("hidden");
 }
 
@@ -6939,16 +6939,12 @@ function publicExecutionReview(context,targetId,publicReplies,policyOf){
  const talk=eligible.filter(e=>named.has(e.id)||named.has(e.replyTo)&&['agree','rebut','defend'].includes(e.command)).slice(-3);
  return {reports:reports.slice(0,8),talk};
 }
-function publicExecutionKeepWarning(targetId,evaluation){
- const {remainingWolves,fox,keep}=evaluation||{};
- if(remainingWolves?.consistent!==true||remainingWolves.exactOne!==true||fox?.possible!==true||keep?.keepId!==targetId)return '';
- const risk='公開情報ではこの人が最後の人狼。妖狐が残っていれば、今処刑すると妖狐の勝利です。';
- return keep.active?risk+' 今日は残して、別の候補を考える手もあります。':risk;
+function publicExecutionFoxRule(publicCounts){
+ return (publicCounts?.fox||0)>0?'妖狐が生存したまま人狼が全滅すると、妖狐の勝利になります。':'';
 }
-function renderExecutionKeepWarning(targetId){
+function renderExecutionKeepWarning(){
  const note=$('#executionKeepWarning');
- const visible=state.phase==='day'&&!state.winner&&byId(targetId)?.alive;
- const warning=visible?publicExecutionKeepWarning(targetId,buildPublicExecutionEvaluation({id:-1})):'';
+ const warning=state.phase==='day'&&!state.winner?publicExecutionFoxRule(state.publicRoleCounts):'';
  note.hidden=!warning;note.textContent=warning;
 }
 // The three newest reactions can displace the actual proposal. Restore its
@@ -7391,6 +7387,22 @@ function q827OpenGrayObservation(row,events,known,context){
  const ids=row.sourceEventIds||[],visible=e=>e?.phase==='day'&&(e.visibility==null||e.visibility==='public')&&e.day<=context.day&&known.has(e.id);
  const sources=ids.map(id=>events.find(e=>e.id===id));
  if(!sources.length||!sources.every(visible))return false;
+ if(row.kind==='repeatedDeferral'){
+  // Count distinct unresolved public questions, not repeated holds or questions already answered.
+  const open=new Set();
+  for(const hold of sources){
+   if(hold.command!=='hold'||hold.speakerId!==row.actorId||hold.variant==='positionHold')continue;
+   const question=events.find(e=>e.id===hold.replyTo);
+   if(!visible(question)||question.command!=='question'||events.indexOf(question)>=events.indexOf(hold))continue;
+   const request=discussionQuestionRequest(question,context);
+   if(!request||request.kind==='currentView'||request.respondentId!==row.actorId)continue;
+   const resolved=events.slice(events.indexOf(hold)+1).some(e=>
+    visible(e)&&e.command==='answer'&&e.speakerId===row.actorId&&e.replyTo===question.id&&
+    e.subjectId===request.subjectId&&topicMatchesStoredGrayQuestion(e,request,context)&&graySpecificReason(e));
+   if(!resolved)open.add(question.id);
+  }
+  return open.size>=2;
+ }
  if(row.kind!=='unexplainedChange')return true;
  const reversal=sources.at(-1),position=discussionProposition(reversal,context),prior=new Set(sources.flatMap(grayMaterialRoots));
  return !events.slice(events.indexOf(reversal)+1).some(e=>{
@@ -8279,7 +8291,14 @@ function q89ExecutionReason(observer,f,name){
   const row=grounds.find(x=>x.type==='publicBehaviorObservation'&&x.snapshot?.actorId===target&&['unexplainedChange','repeatedDeferral'].includes(x.snapshot.kind))?.snapshot;
   if(!row)return chooseGray;
   const subject=Number.isInteger(row.targetId)&&row.targetId!==target&&byId(row.targetId)?name(row.targetId):'';
-  return pick+(row.kind==='unexplainedChange'?(subject?subject+'への':'前の')+'意見を変えた理由をまだ聞けていない。':'質問に対する答えを何度か保留している。')+'そこを聞いてから決めたい。';
+  const change=row.kind==='unexplainedChange',about=subject?subject+'への':'前の',who=name(target);
+  switch(observer.characterId){
+   case 'kaede':return '……'+who+'が気になる。'+(change?about+'意見を変えた理由が、まだわからない。':'別々の質問が、まだ答えのないまま。')+'処刑を決める前に、聞いておきたい。';
+   case 'momiji':return '俺は'+who+'を候補に挙げるぞ。'+(change?about+'意見を変えた理由をまだ聞けてない。':'別々の質問を保留したきりだよな。')+'まず本人に聞こうぜ。';
+   case 'melbon':return who+'を処刑候補に挙げます。'+(change?about+'意見を変えた理由が、まだ示されていません。':'保留された質問が複数、まだ残っています。')+'先にご本人の説明をうかがいませんか。';
+   case 'wanunu_iii':return 'ぼくは、'+who+'が、きになるぞ。'+(change?about+'いけんを、どうしてかえたんだ？':'まだ、こたえてないしつもんが、ふたついじょうあるぞ。')+'つるかは、はなしをきいてからだ！';
+  }
+  return pick+(change?about+'意見を変えた理由をまだ聞けていない。':'別々の質問への答えを、まだ聞けていない。')+'そこを聞いてから決めたい。';
  }
  return pick;
 }

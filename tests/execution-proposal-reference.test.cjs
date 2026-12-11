@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8'),part=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)+1));
 const people=[1,2,3,4,5].map(id=>({id,alive:true,name:'ひと'+id}));
-const fn=vm.runInNewContext(part('function discussionReplyReference(','function discussionLogHTML(')+part('function publicExecutionReview(','function publicExecutionKeepWarning(')+part('function executionProposalReference(','function renderExecutionPublicReview(')+';({publicExecutionReview,executionProposalReference})',{byId:id=>people.find(p=>p.id===id),escapeHtml:s=>s.replaceAll('<','&lt;').replaceAll('>','&gt;')});
+const fn=vm.runInNewContext(part('function discussionReplyReference(','function discussionLogHTML(')+part('function publicExecutionReview(','function publicExecutionFoxRule(')+part('function executionProposalReference(','function renderExecutionPublicReview(')+';({publicExecutionReview,executionProposalReference})',{byId:id=>people.find(p=>p.id===id),escapeHtml:s=>s.replaceAll('<','&lt;').replaceAll('>','&gt;')});
 const ctx={day:3,phase:'day',players:people};
 const original={id:'p',day:3,command:'propose',speakerId:1,text:'処刑の根拠は＜公開理由＞<tag>',flow:{domain:'execution',day:3,selection:'person',targets:[2]}};
 const replies=['rebut','agree','defend'].map((command,i)=>({id:'r'+i,day:3,command,speakerId:i+3,replyTo:'p',text:'反応'}));

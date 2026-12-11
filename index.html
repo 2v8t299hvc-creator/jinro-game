@@ -7261,6 +7261,19 @@ function grayKnownEventIds(observer){
  return ids;
 }
 function grayObservationEvidence(row){return {type:'publicBehaviorObservation',visibility:'public',observationId:row.id,snapshot:JSON.parse(JSON.stringify(row))};}
+// A reversal ceases to be fresh execution evidence once its speaker gives a public, on-topic explanation.
+function q827OpenGrayObservation(row,events,known,context){
+ const ids=row.sourceEventIds||[],visible=e=>e?.phase==='day'&&(e.visibility==null||e.visibility==='public')&&e.day<=context.day&&known.has(e.id);
+ const sources=ids.map(id=>events.find(e=>e.id===id));
+ if(!sources.length||!sources.every(visible))return false;
+ if(row.kind!=='unexplainedChange')return true;
+ const reversal=sources.at(-1),position=discussionProposition(reversal,context),prior=new Set(sources.flatMap(grayMaterialRoots));
+ return !events.slice(events.indexOf(reversal)+1).some(e=>{
+  if(!visible(e)||e.speakerId!==row.actorId||e.subjectId!==row.targetId||!['suspect','trust','propose','agree','rebut','defend','answer'].includes(e.command)||!graySpecificReason(e))return false;
+  const p=discussionProposition(e,context);
+  return p.issue===position.issue&&p.role===position.role&&p.direction===position.direction&&grayMaterialRoots(e).some(key=>!prior.has(key));
+ });
+}
 const quality2EvidenceValid=discussionEvidenceValid;
 discussionEvidenceValid=evidence=>{
  if(!quality2EvidenceValid(evidence))return false;
@@ -7721,7 +7734,7 @@ q4PolicyCandidates=(observer,pub,board,decision,outlook,credit)=>{
  const eligible=id=>id!==observer.id&&byId(id)?.alive&&!(keep?.active&&keep.keepId===id)&&!pub.context.confirmed.has(id);
  const reportCredit=id=>hostile(observer)?(id===observer.id&&observer.claimed==='seer'?Math.max(60,pub.roles.roles.seer[id]?.score??50):pub.roles.roles.seer[id]?.score??50):decision.roles.roles.seer[id]?.score??50;
  const strongBlack=pub.context.seerRows.filter(r=>r.record.black&&eligible(r.record.targetId)&&pub.roles.roles.seer[r.record.seerId]?.status!=='broken'&&!q5View(r.record.seerId,pub).contradictions.length&&reportCredit(r.record.seerId)>51).sort((a,b)=>reportCredit(b.record.seerId)-reportCredit(a.record.seerId));
- const material=rows.filter(r=>eligible(r.actorId)&&!byId(r.actorId).claimed&&r.sourceEventIds.every(id=>known.has(id))&&(r.interpretation.direction==='deny'&&r.kind==='unexplainedChange'||r.kind==='repeatedDeferral'));
+ const events=grayCoreEvents(),material=rows.filter(r=>eligible(r.actorId)&&!byId(r.actorId).claimed&&(r.interpretation.direction==='deny'&&r.kind==='unexplainedChange'||r.kind==='repeatedDeferral')&&q827OpenGrayObservation(r,events,known,state));
  const addPerson=(id,kind,grounds,trust)=>{const c=candidates.find(c=>c.action==='gray');if(!c)return;const score=(hostile(observer)?pub.people.people[id]?.score:decision.people.people[id]?.score)??50,caught=kind==='black'?clamp((trust-40)/60,.25,.85):clamp((50-score)/50+.20,.2,.7),copy={...c,targets:[id],selection:'person',components:{...c.components,catchChance:caught,information:kind==='black'?.7:.6,risk:kind==='black'?1-caught:.42,personal:clamp((50-score)/50,-.5,.5)},publicGrounds:grounds,proposalKind:kind};copy.motive=q4PolicyMotive(observer,copy,{grayTargets:[id]},board);copy.components.strategy=copy.motive.bonus;copy.score=4*copy.components.catchChance+3*copy.components.information-4*copy.components.risk+2*copy.components.slack+2*copy.components.personal+copy.components.strategy+copy.components.counter;copy.public=q4PolicyDescriptor(copy,board);candidates.push(copy);};
  for(const r of strongBlack.filter((r,i,a)=>a.findIndex(x=>x.record.targetId===r.record.targetId)===i).slice(0,3)){const id=r.record.targetId,grounds=[{type:'reportedResult',visibility:'public',source:r.source}],behavior=material.find(x=>x.actorId===id);if(behavior)grounds.push(grayObservationEvidence(behavior));addPerson(id,'black',grounds,reportCredit(r.record.seerId));}
  // Several public observations may concern the same person. They should not occupy distinct candidate slots.
@@ -8107,7 +8120,8 @@ function q89ExecutionReason(observer,f,name){
  if(f.proposalKind==='grayEvidence'){
   const row=grounds.find(x=>x.type==='publicBehaviorObservation'&&x.snapshot?.actorId===target&&['unexplainedChange','repeatedDeferral'].includes(x.snapshot.kind))?.snapshot;
   if(!row)return chooseGray;
-  return pick+(row.kind==='unexplainedChange'?'前の意見を変えた理由をまだ聞けていない。':'質問に対する答えを何度か保留している。')+'そこを聞いてから決めたい。';
+  const subject=Number.isInteger(row.targetId)&&row.targetId!==target&&byId(row.targetId)?name(row.targetId):'';
+  return pick+(row.kind==='unexplainedChange'?(subject?subject+'への':'前の')+'意見を変えた理由をまだ聞けていない。':'質問に対する答えを何度か保留している。')+'そこを聞いてから決めたい。';
  }
  return pick;
 }

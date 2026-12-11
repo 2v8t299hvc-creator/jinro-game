@@ -201,6 +201,7 @@ test('three gray candidate slots are for distinct public suspects, not three obs
  const candidates=vm.runInNewContext(html.slice(start,end)+';q4PolicyCandidates',{
   q4PolicyCandidates:()=>[{action:'gray',selection:'pool',targets:[2,3,4,9],components:{slack:0,counter:0}}],
   q5Board:()=>({countsKnown:true,counts:{},players,confirmed:[]}),grayObservationRows:()=>observed,grayKnownEventIds:()=>new Set([1,2,3,4,5,6,7,8,9]),
+  grayCoreEvents:()=>[],q827OpenGrayObservation:(r,_events,known)=>r.sourceEventIds.every(id=>known.has(id)),
   buildPublicExecutionEvaluation:()=>({keep:{active:true,keepId:5}}),byId:id=>players.find(p=>p.id===id),
   q5View:()=>({contradictions:[]}),hostile:()=>false,clamp:(v,min,max)=>Math.max(min,Math.min(max,v)),
   grayObservationEvidence:r=>({type:'publicBehaviorObservation',visibility:'public',snapshot:r}),

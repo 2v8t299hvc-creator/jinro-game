@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.52</title>
+<title>個人用人狼アプリ v2.20.0-quality8.53</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.52">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.53">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.51";
+const GAME_VERSION="2.20.0-quality8.53";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -2632,16 +2632,20 @@ function chooseFakeBlack(liar,target){
   return false;
 }
 // 偽霊媒の意思決定。非公開情報は本人の役職と狼本人が知る仲間IDだけ。
+function q853CurrentPublicResult(r,day){
+  return !!r&&Number.isInteger(r.day)&&r.day>=1&&r.day<=day&&
+    (r.visibility==null||r.visibility==='public')&&typeof r.black==='boolean';
+}
 function buildFakeMediumContext(liar,executed){
   const publicInfo=buildPublicInfo();
   const privateInfo=buildPrivateInfo(liar);
   const confirmations=getPublicConfirmations();
   const breakdowns=getPublicBreakdowns();
   const ownResults=[...(liar.fakeMediumResults||[]),
-    ...publicInfo.mediumResults.filter(r=>r.mediumId===liar.id).map(r=>({target:r.targetId,black:r.black}))];
+    ...publicInfo.mediumResults.filter(r=>r.mediumId===liar.id&&q853CurrentPublicResult(r,publicInfo.day)).map(r=>({target:r.targetId,black:r.black}))];
   const latestBySeer=new Map();
   for(const result of publicInfo.seerResults){
-    if(result.targetId!==executed.id)continue;
+    if(result.targetId!==executed.id||!q853CurrentPublicResult(result,publicInfo.day))continue;
     const previous=latestBySeer.get(result.seerId);
     if(!previous||result.day>previous.day||result.day===previous.day&&result.order>previous.order)
       latestBySeer.set(result.seerId,result);
@@ -2659,9 +2663,12 @@ function fakeMediumPublicConstraint(context){
   const previous=ownResults.find(r=>r.target===targetId);
   if(previous)return {black:previous.black,plan:"keepOwnResult",partnerId:null};
   const required=[];
-  for(const line of lines)if(confirmations.has(line.seer.id))required.push(!!line.result.black);
+  for(const line of lines)if(!context.breakdowns.has(line.seer.id)&&publiclyKnownRoleFor(line.seer.id,confirmations)==='seer')
+    required.push(line.result.black);
+  // A publicly proven role can exist even without a CO, e.g. a cat's execution chain.
   const target=publicInfo.players.find(p=>p.id===targetId);
-  if(target&&confirmations.has(targetId)&&target.claimed&&target.claimed!=="wolf")required.push(false);
+  const provedRole=target?publiclyKnownRoleFor(target.id,confirmations):null;
+  if(provedRole)required.push(provedRole==='wolf');
   const wolfCount=state.publicRoleCounts?.wolf;
   const blackTargets=new Set(ownResults.filter(r=>r.black).map(r=>r.target));
   if(Number.isInteger(wolfCount)&&blackTargets.size>=wolfCount)required.push(false);

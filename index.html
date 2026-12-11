@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.50</title>
+<title>個人用人狼アプリ v2.20.0-quality8.51</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.50">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.51">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.50";
+const GAME_VERSION="2.20.0-quality8.51";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -2734,7 +2734,26 @@ function preferredSeerTargets(observer,targets,results,confirmed=getPublicConfir
   const best=Math.min(...pool.map(tier));
   return pool.filter(p=>tier(p)===best);
 }
-function autoSeerTarget(p,results){return randomChoice(preferredSeerTargets(p,living(),results));}
+function q851SplitDivinationTargets(seerId,results,context){
+ const seen=new Set(results.map(r=>r.target??r.targetId));
+ // Only a fresh, living, publicly unresolved person. No hidden roles or another seer's unpublished result.
+ const rows=context.people.filter(p=>p.alive&&p.id!==seerId&&!p.claimed&&!seen.has(p.id)&&!context.confirmed.has(p.id)).flatMap(p=>{
+  const {rows,open,pair}=q844DivinationContext(context,p.id,context.day);
+  if(!open.includes(seerId)||!pair||pair.some(x=>x.record.day<context.day-1)||
+    rows.some(x=>publiclyKnownRoleFor(x.record.seerId,context.confirmed)==='seer'))return [];
+  return [{id:p.id,recent:Math.max(...pair.map(x=>x.record.day)),preceding:Math.min(...pair.map(x=>x.record.day))}];
+ });
+ rows.sort((a,b)=>b.recent-a.recent||b.preceding-a.preceding);
+ return rows.filter(x=>x.recent===rows[0]?.recent&&x.preceding===rows[0]?.preceding).map(x=>x.id);
+}
+function autoSeerTarget(p,results){
+ const alive=living();
+ if(!p.isSelf&&p.claimed==='seer'&&alive.filter(x=>x.id!==p.id&&x.claimed==='seer').length>=2){
+  const publicFacts=roleTrustPublicContext(true),ids=q851SplitDivinationTargets(p.id,results,{...publicFacts,day:state.day});
+  if(ids.length)return randomChoice(alive.filter(x=>ids.includes(x.id)));
+ }
+ return randomChoice(preferredSeerTargets(p,alive,results));
+}
 
 // 襲撃の評価は決定的に作り、抽選は最後に1回だけ行う。数値は推定指標で確率ではない。
 const WOLF_ATTACK_WEIGHTS={base:10,guardDiscount:0.70,executionDiscount:0.50,

@@ -5722,7 +5722,10 @@ function q813GuardPool(knightId,targets,context){
  if(provenInfo.length)return provenInfo;
  const seerClaims=credible.filter(p=>p.claimed==='seer'&&!known(p));
  if(seerClaims.length===1)return seerClaims;
- return credible.length?credible:available;
+ // A proven cat can take a wolf down if attacked. Do not protect a bare claim
+ // differently from another candidate, and never break an explicit order.
+ const other=credible.filter(p=>known(p)!=='cat');
+ return other.length?other:credible.length?credible:available;
 }
 // 夜処理の各段階。日付の更新はresolveNightが最後に行う。
 function chooseNightGuardTargets(){
@@ -6008,7 +6011,10 @@ function openGuardMenu(){
     {id:"publicGuard",label:"CO済騎士へ個別指示",run:publicGuardInstruction}
   ];
   if(current)options.push({id:"revokeGuards",label:"今夜の護衛指示をすべて取り消す",run:revokeTonightGuardInstructions});
-  openActionSheet("護衛メニュー",options,current?'今夜の指示を出し直せます。取り消すと、騎士は通常の護衛判断に戻ります。':'今夜の護衛指示はありません。指示せず騎士に任せることもできます。');
+  const known=getPublicConfirmations();
+  const hasProvenCat=living().some(p=>publiclyKnownRoleFor(p.id,known)==='cat');
+  const guide=current?'今夜の指示を出し直せます。取り消すと、騎士は通常の護衛判断に戻ります。':'今夜の護衛指示はありません。指示せず騎士に任せることもできます。';
+  openActionSheet("護衛メニュー",options,guide+(hasProvenCat?' COM騎士は、ほかに候補がいれば真確定した猫又よりそちらを優先します。護衛先に指定することはできます。':''));
 }
 function openFlowMenu(){
   openActionSheet("進行メニュー",[

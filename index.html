@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.46</title>
+<title>個人用人狼アプリ v2.20.0-quality8.47</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.46">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.47">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.46";
+const GAME_VERSION="2.20.0-quality8.47";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -8422,12 +8422,30 @@ function q81FakeCoResponse(p,role,snap){
  const probability=roleClaimProbability(p,role,snap),respond=Math.random()<probability;
  decisions.decisions[key]={day:state.day,playerId:p.id,role,probability,respond};return respond;
 }
+// Use the claimant's announced result, including a bluffer's, not their role or private result.
+function q847PublicOwnResult(observer,targetId,context=state){
+ const role=observer.claimed;
+ if(targetId==null||!['seer','medium'].includes(role))return null;
+ const field=role==='seer'?'seerId':'mediumId',records=context.publicRecords?.[role==='seer'?'seerResults':'mediumResults']||[];
+ return records.filter(r=>r[field]===observer.id&&r.targetId===targetId&&
+  (r.visibility==null||r.visibility==='public')&&typeof r.black==='boolean'&&
+  Number.isInteger(r.day)&&r.day>=1&&r.day<=context.day).at(-1)||null;
+}
+function q847OwnColorText(observer,targetId,own,conflict){
+ const target=morningName(observer,targetId),color=own.black?'黒':'白',day=own.day+'日目',voice=observer.characterId;
+ switch(voice){
+  case 'momiji':return conflict?`待った、俺は${day}に${target}を${color}って出したぞ。そのまま賛成はできないな。`:`俺も${day}に${target}を${color}って出したぞ。そこは同じだな。`;
+  case 'milk':return conflict?`でも、ぼくは${day}に${target}を${color}って言ったよ。その話とはちがうね。`:`ぼくも${day}に${target}を${color}って言ったよ。そこはおなじだね。`;
+  case 'geode':return conflict?`そいつは違うねえ。${target}にゃ、${day}におじさんが${color}を出してるんだ。`:`${target}なら、おじさんも${day}に${color}を出したよ。そこは同じだねえ。`;
+  case 'naminami':return conflict?`すみません、${target}の件ですけど、私は${day}に${color}とお伝えしました。そこは見方が違いますね。`:`${target}については、私も${day}に${color}とお伝えしました。そこは同じ結果ですね。`;
+  case 'melbon':return conflict?`${day}に私は${target}を${color}と報告しました。その点が食い違っていますね。`:`${day}に私も${target}を${color}と報告しました。結果は一致していますね。`;
+  default:return conflict?`${day}に${target}を${color}と出したよ。その見方は自分の結果と食い違う。`:`${day}に${target}を${color}と出したよ。結果は同じだね。`;
+ }
+}
 function q81RivalDecision(observer,c,context=state){
  const role=observer.claimed;if(!['seer','medium'].includes(role))return {allow:true};
  const source=context.discussion?.events.find(e=>e.id===c.replyTo),p=discussionProposition(c,context),sourceP=source&&discussionProposition(source,context);
- const player=id=>context.players.find(p=>p.id===id),field=role==='seer'?'seerId':'mediumId';
- const records=context.publicRecords?.[role==='seer'?'seerResults':'mediumResults']||[];
- const own=records.filter(r=>r[field]===observer.id&&r.targetId===c.subjectId).at(-1);
+ const field=role==='seer'?'seerId':'mediumId',own=q847PublicOwnResult(observer,c.subjectId,context);
  const rivals=new Set(context.players.filter(p=>p.id!==observer.id&&p.claimed===role).map(p=>p.id));
  const evidence=[...(c.evidence||[]),...(source?.evidence||[])];
  const rivalEvidence=evidence.some(e=>[e.source,...(e.sources||[])].filter(Boolean).some(s=>rivals.has(s.snapshot?.[field])));
@@ -8436,11 +8454,12 @@ function q81RivalDecision(observer,c,context=state){
  const roleIndependent=(c.evidence||[]).some(e=>e.type==='publicBehaviorObservation'||e.type==='publicRoleConfirmation');
  const onlyOne=(context.publicRoleCounts?.[role]??0)===1;
  if(roleSupport&&['trust','agree','defend'].includes(c.command)&&(onlyOne||!roleIndependent))return {allow:false,reason:'rivalTruthWithoutIndependentGround'};
+ const wolfPosition=p.issue==='wolf'&&own&&['affirm','deny'].includes(p.direction);
+ if(wolfPosition&&['suspect','trust','propose','defend','rebut','answer','agree'].includes(c.command)&&
+   (p.direction==='affirm')!==own.black)return {allow:false,reason:'contradictsOwnPublicResult',own};
  if(c.command!=='agree'||!source)return {allow:true};
- if(p.issue==='wolf'&&own&&['affirm','deny'].includes(p.direction)){
-  if((p.direction==='affirm')!==!!own.black)return {allow:false,reason:'contradictsOwnPublicResult'};
-  if(sourceP?.issue==='wolf'&&sourceP.direction===p.direction&&(rivals.has(source.speakerId)||rivalEvidence))return {allow:true,resultMatch:true};
- }
+ if(wolfPosition&&sourceP?.issue==='wolf'&&sourceP.direction===p.direction&&
+   (rivals.has(source.speakerId)||rivalEvidence))return {allow:true,resultMatch:true,own};
  if(rivalEvidence&&!independent&&!q4PolicyOf(c)&&['wolf','roleTrust'].includes(p.issue))return {allow:false,reason:'rivalResultOnly'};
  return {allow:true};
 }
@@ -8474,8 +8493,14 @@ const q81PreviousCommit=commitDiscussionSpeech;
 commitDiscussionSpeech=(observer,c)=>q81RivalDecision(observer,c).allow?q81PreviousCommit(observer,c):null;
 const q81PreviousText=discussionText;
 discussionText=(observer,c)=>{
- if(c.variant==='publicPositionReservation')return ['melbon','cortes','naminami'].includes(observer.characterId)?'その結論は保留します。対抗の結果だけでは判断できません。':'その結論は保留したい。対抗の結果だけでは判断できない。';
- if(c.command==='agree'&&q81RivalDecision(observer,c).resultMatch)return `${CONVERSATION_FIRST_PERSON[observer.characterId]||'僕'}の${observer.claimed==='seer'?'占い':'霊媒'}結果とも合う。その結論は一致している。`;
+ if(c.variant==='publicPositionReservation'){
+  const source=state.discussion?.events.find(e=>e.id===c.replyTo),pub=source&&(source.visibility==null||source.visibility==='public'),
+    own=pub?q847PublicOwnResult(observer,c.subjectId):null,p=pub?discussionProposition(source):null;
+  if(own&&p?.issue==='wolf'&&['affirm','deny'].includes(p.direction)&&(p.direction==='affirm')!==own.black)
+   return q847OwnColorText(observer,c.subjectId,own,true);
+  return ['melbon','cortes','naminami'].includes(observer.characterId)?'その結論は保留します。対抗の結果だけでは判断できません。':'その結論は保留したい。対抗の結果だけでは判断できない。';
+ }
+ if(c.command==='agree'){const v=q81RivalDecision(observer,c);if(v.resultMatch)return q847OwnColorText(observer,c.subjectId,v.own,false);}
  return q81PreviousText(observer,c);
 };
 

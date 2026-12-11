@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.48</title>
+<title>個人用人狼アプリ v2.20.0-quality8.49</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.48">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.49">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.48";
+const GAME_VERSION="2.20.0-quality8.49";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -9133,18 +9133,25 @@ function q843PublicRetractionProof(p,original,publicRows,facts,context=state){
  // One public change of mind per speaker and target each day, even if the same black is proposed again.
  if([...publicRows.values()].some(e=>e.day===context.day&&e.speakerId===p.id&&e.variant==='changedBlack843'&&e.subjectId===targetId))return null;
  const colors=facts.verdicts.get(targetId);
- if(colors?.size!==1||!colors.has(false))return null;
- const rows=context.publicRecords?.seerResults||[];
- const checked=rows.flatMap((r,index)=>r&&r.targetId===targetId&&r.black===false&&r.seerId!==p.id&&r.seerId!==black.source.snapshot.seerId&&
-   Number.isInteger(r.day)&&r.day>=1&&r.day<=context.day&&(r.visibility==null||r.visibility==='public')&&
-   !facts.broken.has(r.seerId)&&publiclyKnownRoleFor(r.seerId,facts.confirmed)==='seer'?
-     [{type:'reportedResult',visibility:'public',source:{collection:'seerResults',index,snapshot:{...r}}}]:[]);
- const proof=checked.reverse().find(e=>{
-  const w=e.source.snapshot;
-  return !(prior.confirmed.some(x=>x.id===w.seerId&&x.role==='seer')&&
-    prior.records.seer.some(x=>x.snapshot?.seerId===w.seerId&&x.snapshot?.targetId===targetId&&x.snapshot?.black===false&&x.snapshot?.day===w.day&&(x.snapshot.visibility==null||x.snapshot.visibility==='public')));
- });
- return proof?{targetId,proof}:null;
+ if(colors?.size===1&&colors.has(false)){
+  const rows=context.publicRecords?.seerResults||[];
+  const checked=rows.flatMap((r,index)=>r&&r.targetId===targetId&&r.black===false&&r.seerId!==p.id&&r.seerId!==black.source.snapshot.seerId&&
+    Number.isInteger(r.day)&&r.day>=1&&r.day<=context.day&&(r.visibility==null||r.visibility==='public')&&
+    !facts.broken.has(r.seerId)&&publiclyKnownRoleFor(r.seerId,facts.confirmed)==='seer'?
+      [{type:'reportedResult',visibility:'public',source:{collection:'seerResults',index,snapshot:{...r}}}]:[]);
+  const proof=checked.reverse().find(e=>{
+   const w=e.source.snapshot;
+   return !(prior.confirmed.some(x=>x.id===w.seerId&&x.role==='seer')&&
+     prior.records.seer.some(x=>x.snapshot?.seerId===w.seerId&&x.snapshot?.targetId===targetId&&x.snapshot?.black===false&&x.snapshot?.day===w.day&&(x.snapshot.visibility==null||x.snapshot.visibility==='public')));
+  });
+  if(proof)return {targetId,proof};
+ }
+ // A discredited report is not proof that its target is innocent. Keep independent confirmed black in play.
+ const sourceId=black.source.snapshot.seerId,reasons=facts.broken.get(sourceId);
+ if(!reasons?.length||sourceId===p.id||!Array.isArray(prior.brokenIds)||prior.brokenIds.includes(sourceId)||
+   colors?.has(true)||!(black.source.snapshot.day>=1&&black.source.snapshot.day<=context.day)||
+   (black.source.snapshot.visibility!=null&&black.source.snapshot.visibility!=='public'))return null;
+ return {targetId,proof:{type:'publicBreakdown',visibility:'public',snapshot:{playerId:sourceId,reasons:[...reasons]}}};
 }
 function q843RetractionCandidate(p){
  if(!p.alive||p.isSelf||hostile(p))return null;
@@ -9162,7 +9169,18 @@ function q843RetractionCandidate(p){
 function q843RetractionText(p,c){
  const pub=readPublicDiscussionLog().publicReplies,old=pub.get(c.topic?.details?.priorId);
  const grounded=q843PublicRetractionProof(p,old,pub,q842FreshBlackFacts());
- if(!grounded||grounded.targetId!==c.subjectId||!c.evidence?.some(x=>x.type==='reportedResult'&&x.source?.index===grounded.proof.source.index&&discussionEvidenceValid([x])))return '';
+ if(!grounded||grounded.targetId!==c.subjectId||!c.evidence?.some(x=>
+   x.type===grounded.proof.type&&JSON.stringify(x)===JSON.stringify(grounded.proof)&&discussionEvidenceValid([x])))return '';
+ if(grounded.proof.type==='publicBreakdown'){
+  const t=q4Name(p,grounded.targetId),a=q4Name(p,grounded.proof.snapshot.playerId);
+  switch(p.characterId){
+   case 'kaede':return `……${a}の黒だけで、${t}を吊るって言ったけど。あの占いが崩れたなら、いったん保留にしたいな。`;
+   case 'momiji':return `${a}の占い、もう筋が通らないだろ。悪い、あの黒で${t}を吊る案はナシだ。本人の話は別で聞こう。`;
+   case 'melbon':return `${a}の判定を根拠にした${t}への処刑案は、取り下げます。判定が崩れたことと、${t}をどう見るかは別ですから。`;
+   case 'wanunu_iii':return `${a}のうらない、つじつまが合わなかったぞ。${t}をつるって言ったのは、いったん取り消すぞ。`;
+   default:return `${a}の占いが破綻したなら、あの黒を理由に${t}を吊るのはやめよう。${t}のことは別の根拠で考えたい。`;
+  }
+ }
  const t=q4Name(p,grounded.targetId),a=q4Name(p,grounded.proof.source.snapshot.seerId);
  switch(p.characterId){
   case 'kaede':return `……さっき、${t}を吊るって言ったけど。${a}が真なら、あの白は無視できない。いったん取り下げたい。`;

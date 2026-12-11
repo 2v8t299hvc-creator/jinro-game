@@ -1997,17 +1997,33 @@ function blackSeerCO(){
   responders.forEach(p=>announceRole(p,"seer",true,preparedFakeReports.get(p.id)??null));
   completeCoInstruction();
 }
-function prepareBlackMediumCoResponses(){
-  const real=roleLiving("medium").filter(p=>p.mediumResults.some(r=>r.black));
-  const candidates=living().filter(p=>hostile(p)&&p.fakeClaimRole==="medium"&&
-    (p.claimed==="medium"||!wasFullRoleCoDeclined(p,"medium")));
-  candidates.forEach(ensureFakeMediumResults);
-  const fakes=candidates.filter(p=>p.fakeMediumResults.some(r=>r.black));
+function prepareBlackMediumCoResponses(snap=coSnapshot()){
+  const day=snap.day,hasBlack=results=>(results||[]).some(r=>r.day<=day&&r.black===true);
+  const real=roleLiving("medium").filter(p=>hasBlack(p.mediumResults));
+  const known=Object.values(snap.counts||{}).some(n=>Number.isInteger(n)&&n>0);
+  const eligible=known?(snap.counts.medium||0)>0:true;
+  const hasExecution=(state.publicRecords?.executions||[]).some(r=>r.day<day);
+  const fakes=[];
+  if(eligible)for(const p of living().filter(hostile)){
+    if(!canOfferFakeRole(p,"medium",snap))continue;
+    if(p.claimed!=="medium"&&(!hasExecution||p.claimed||!q81FakeCoResponse(p,"medium",snap)))continue;
+    ensureFakeMediumResults(p);
+    // Unread fake reports may use the same public proof as the actual report renderer.
+    const seen=state.publicRecords?.mediumResults||[];
+    const hasEffectiveBlack=(p.fakeMediumResults||[]).some((r,i)=>{
+      if(!(r.day<=day))return false;
+      if(i<(p.lastReportedMediumCount||0)||seen.some(x=>x.mediumId===p.id&&x.targetId===r.target&&x.day===r.day))return r.black===true;
+      return (temporaryPlayerResultColor(r.target)??r.black)===true;
+    });
+    if(hasEffectiveBlack)fakes.push(p);
+  }
   return {real,fakes,responders:[...real,...fakes.filter(p=>!real.includes(p))]};
 }
 function blackMediumCO(){
-  const {real,fakes,responders}=prepareBlackMediumCoResponses();
-  if(!responders.length){log("【黒出し霊媒師CO】指示を出しました。","system");save();renderAll();return}
+  const {real,fakes,responders}=prepareBlackMediumCoResponses(coSnapshot());
+  if(!responders.length){
+    log("【黒出し霊媒師CO】呼びかけに応じた人はいません。返答なしでも、黒判定がないとは限りません。","system");save();renderAll();return;
+  }
   responders.forEach(p=>recordRoleClaim(p,"medium"));
   real.forEach(p=>reportTrueMedium(p,true));
   fakes.forEach(p=>reportFakeMedium(p,true));

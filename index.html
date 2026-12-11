@@ -5389,8 +5389,17 @@ function buildPublicExecutionEvaluation(observer){
   const lower=aliveWolfIds.length,upper=validWolves?initialWolves-deadWolfIds.length:null;
   const exactOne=validWolves&&lower===1&&upper===1;
   const alive=context.people.filter(p=>p.alive);
-  // 白は狐を否定しない。狐不在は配役0、または全生存者が公開村/狼と証明された場合だけ。
-  const foxCandidates=alive.filter(p=>!context.knownVillageIds.has(p.id)&&!aliveWolfIds.includes(p.id));
+  // A white report alone is not proof against a fox, especially in a legacy non-lethal opening.
+  // A living target of a confirmed true seer does exclude a fox if that reading could have killed it.
+  const aliveIds=new Set(alive.map(p=>p.id)),ruledOutFox=new Set();
+  for(const {record:r,source} of context.seerRows){
+    if(r.black!==false||(r.visibility!=null&&r.visibility!=='public')||(source?.visibility!=null&&source.visibility!=='public')||!aliveIds.has(r.targetId)||
+      !Number.isInteger(r.day)||r.day<1||!(r.day<=state.day)||!divinationKillsFox(r.day)||
+      context.broken.has(r.seerId)||publiclyKnownRoleFor(r.seerId,context.confirmed)!=='seer'||
+      colors.get(r.targetId)?.size!==1)continue;
+    ruledOutFox.add(r.targetId);
+  }
+  const foxCandidates=alive.filter(p=>!context.knownVillageIds.has(p.id)&&!aliveWolfIds.includes(p.id)&&!ruledOutFox.has(p.id));
   const validFoxes=Number.isInteger(initialFoxes)&&initialFoxes>=0;
   const foxPossible=validFoxes?initialFoxes>0&&foxCandidates.length>0:true;
   const maxFoxes=validFoxes?Math.min(initialFoxes,foxCandidates.length):null;

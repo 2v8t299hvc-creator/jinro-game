@@ -229,3 +229,24 @@ test('third-party black rebuttal can cite a matching public white but not a hidd
  const own=counterVM({records:{s:a},claimants:[3,4],seerResults:[white,{...white,seerId:3,day:2}]});
  assert.match(own({id:3,claimed:'seer'},{...c,evidence:[competing]}),/自分は2日目/);
 });
+
+test('a neutral reversal question requires two visible opinions from the same speaker on the same issue',()=>{
+ const fn=html.slice(html.indexOf('function q822ReversalText('),html.indexOf('function q84Plan('));
+ const make=(other={})=>({id:'D1',speakerId:3,subjectId:2,day:2,phase:'day',command:'suspect',p:{issue:'wolf',direction:'affirm',role:null},...other});
+ const a=make(),b=make({id:'D2',day:3,command:'trust',p:{issue:'wolf',direction:'deny',role:null}});
+ const cast=(events,known=['D1','D2'])=>vm.runInNewContext(fn+';q822ReversalText',{
+   q4PolicyOf:e=>e.flow,grayCoreEvents:()=>events,grayKnownEventIds:()=>new Set(known),state:{day:3},
+   byId:id=>names[id]?{id,alive:true}:null,graySpecificReason:e=>!!e.reason,discussionProposition:e=>e.p,
+   morningName:(p,id)=>names[id],q84Young:p=>p.characterId==='milk'
+ });
+ const p={id:4,characterId:'francois'},q={command:'question',recipientId:3,subjectId:2,replyTo:'D2',informationRequest:{kind:'missingReason',sourceEventId:'D2'}};
+ const said=cast([a,b])(p,q);
+ assert.match(said,/話し手C、グレーBについて、前と見方が変わった.*きっかけ/);
+ assert.doesNotMatch(said,/狼だ|処刑|黒/);
+ assert.match(cast([a,b])({...p,characterId:'cortes'},q),/伺えますか/);
+ assert.match(cast([a,b])({...p,characterId:'milk'},q),/おしえて/);
+ for(const rows of [[b],[b,a],[{...a,visibility:'private'},b],[{...a,day:1},b],[{...a,day:4},b],[{...a,speakerId:1},b],[{...a,subjectId:1},b],[{...a,p:{...a.p,issue:'fox'}},b],[{...a,p:b.p},b],[a,{...b,reason:true}],[a,{...b,visibility:'private'}]])assert.equal(cast(rows)(p,q),'');
+ assert.equal(cast([a,b],['D2'])(p,q),'');
+ assert.equal(cast([a,b])(p,{...q,informationRequest:{kind:'statementDetail',sourceEventId:'D2'}}),'');
+ assert.match(html,/const reversal=q822ReversalText\(p,c\);if\(reversal\)return reversal/);
+});

@@ -8517,6 +8517,26 @@ function q810BlackCounterText(observer,c){
  if(q84Young(observer))return `${to}、${seer}がほんものと決まってないよ。その黒だけで${target}を吊るのは早い。ほかの話も聞きたい。`;
  return `${to}、${seer}が真と決まったわけじゃない。その黒だけで${target}を処刑するのは早い。占い師の信用と本人の説明を比べたい。`;
 }
+// Ground a follow-up in a visible change of mind, rather than treating it as a verdict.
+function q822ReversalText(p,c){
+ if(c.command!=='question'||c.informationRequest?.kind!=='missingReason'||c.informationRequest.sourceEventId!==c.replyTo||q4PolicyOf(c))return '';
+ const events=grayCoreEvents(),i=events.findIndex(e=>e.id===c.replyTo),now=events[i],known=grayKnownEventIds(p);
+ const visible=e=>e&&(e.visibility==null||e.visibility==='public')&&known.has(e.id)&&e.day>=state.day-1&&e.day<=state.day;
+ if(!visible(now)||now.speakerId!==c.recipientId||now.speakerId===p.id||now.subjectId!==c.subjectId||
+  !byId(now.speakerId)?.alive||!byId(now.subjectId)?.alive||graySpecificReason(now))return '';
+ const v=discussionProposition(now),allowed=v.issue==='wolf'?['affirm','deny']:v.issue==='execution'?['execute','keep']:[];
+ if(!allowed.includes(v.direction))return '';
+ const prior=events.slice(0,i).reverse().find(e=>{
+   if(!visible(e)||e.speakerId!==now.speakerId||e.subjectId!==now.subjectId||['question','hold','organize'].includes(e.command))return false;
+   const q=discussionProposition(e);
+   return q.issue===v.issue&&q.role===v.role&&allowed.includes(q.direction);
+ });
+ if(!prior||discussionProposition(prior).direction===v.direction)return '';
+ const to=morningName(p,c.recipientId),subject=morningName(p,c.subjectId);
+ if(q84Young(p))return `${to}、${subject}のこと、前と考えがちがうの？ 何を聞いて変わったか、おしえて。`;
+ if(['melbon','cortes','naminami'].includes(p.characterId))return `${to}、${subject}への見方が前と変わったようですね。何がきっかけだったか、伺えますか？`;
+ return `${to}、${subject}について、前と見方が変わったよね。何がきっかけだった？`;
+}
 function q84Plan(p,c){
  if(!p||!c)return null;
  if(c.variant==='blackQualification'&&!q810BlackCounterFacts(p,c))return null;
@@ -8542,6 +8562,7 @@ const q84PreviousText=discussionText;
 discussionText=(p,c)=>{
  const plan=q84Plan(p,c);if(!plan)return '';
  if(c.variant==='blackQualification')return q810BlackCounterText(p,c);
+ const reversal=q822ReversalText(p,c);if(reversal)return reversal;
  if(plan.summary)return q84SummaryText(p,plan.summary)||'';
  const t=c.topic||c.topicForReason,summary=t?.details?.boardSummary,flow=q4PolicyOf(c),a=t?.details?.assessment;
  if(summary)return summary.kind==='board'?q84BoardText(p,summary.data):summary.kind==='night'?q84NightText(p,c,summary.data):q84ViewText(p,summary.data);

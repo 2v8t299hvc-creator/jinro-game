@@ -6981,13 +6981,24 @@ function publicLogViewSubject(e,publicReplies){
     e.viewSubjectId!==e.participants?.viewSubjectId)return null;
  return e.viewSubjectId;
 }
-function publicPersonLogRows(resolved,publicReplies,personId,includeAbout,legacySpeaker){
+function publicPersonLogRows(resolved,publicReplies,personId,includeAbout,legacySpeaker,policyOf=()=>null){
+ const isNamedExecution=e=>{
+  if(!e||e.command!=='propose'||e.replyTo!=null||publicReplies.get(e.id)!==e||
+     (e.visibility!=null&&e.visibility!=='public'))return false;
+  const f=policyOf(e);
+  // Group suggestions are not allegations against everyone in the group.
+  return f?.domain==='execution'&&f.selection==='person'&&f.day===e.day&&
+    Array.isArray(f.targets)&&f.targets.length===1&&f.targets[0]===personId;
+ };
  return resolved.filter(({row,event})=>{
   if((row.visibility!=null&&row.visibility!=='public')||(event?.visibility!=null&&event.visibility!=='public'))return false;
   if(!event)return legacySpeaker(row)===personId;
   if(event.speakerId===personId)return true;
   if(!includeAbout||publicReplies.get(event.id)!==event)return false;
-  return event.subjectId===personId||event.recipientId===personId||publicLogViewSubject(event,publicReplies)===personId||publicReplies.get(event.replyTo)?.speakerId===personId;
+  const original=publicReplies.get(event.replyTo);
+  return event.subjectId===personId||event.recipientId===personId||publicLogViewSubject(event,publicReplies)===personId||
+    original?.speakerId===personId||isNamedExecution(event)||
+    (['agree','rebut','defend','question'].includes(event.command)&&event.day>=original?.day&&isNamedExecution(original));
  });
 }
 renderLog=(forceNewest=false)=>{
@@ -6998,7 +7009,7 @@ renderLog=(forceNewest=false)=>{
  if(option)option.hidden=!person;
  if(toggle)toggle.checked=includeAbout;
  renderPublicQuestionReview(publicReplies);
- const rows=person?publicPersonLogRows(resolved,publicReplies,person.id,includeAbout,q6LegacyLogSpeaker):resolved;
+ const rows=person?publicPersonLogRows(resolved,publicReplies,person.id,includeAbout,q6LegacyLogSpeaker,q4PolicyOf):resolved;
  const panel=$('#log'),bounds=panel.getBoundingClientRect();
  const opened=[...panel.querySelectorAll('details[data-quote-for][open]')];
  const expanded=new Set(opened.map(node=>node.dataset.quoteFor));

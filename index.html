@@ -108,6 +108,8 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .public-question-review>summary{min-height:44px;line-height:44px;overflow-wrap:anywhere;font-weight:700}
 .public-question-review [data-question-id]{padding:5px 0;border-top:1px solid #d6d9dd}
 #logPersonFilter{min-height:40px;max-width:180px;padding:7px 9px;border-radius:10px}
+#logAboutOption:not([hidden]){display:flex;min-height:44px;align-items:center;gap:7px;font-size:13px;cursor:pointer}
+#logAboutOption input{flex:none;width:17px;height:17px}
 
 .broken-badge{display:inline-block;margin-left:4px;padding:2px 6px;border-radius:999px;font-size:11px;font-weight:800;background:#b42318;color:#fff;vertical-align:middle}
 .broken-reason{margin-top:6px;padding:7px 9px;border-radius:8px;background:rgba(180,35,24,.10);font-size:12px;font-weight:700}
@@ -236,6 +238,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
           <option value="">全員のログ</option>
         </select>
       </div>
+      <label id="logAboutOption" hidden><input type="checkbox" id="logAboutToggle">この人が話題・返信先の発言も表示</label>
       <details id="openQuestionReview" class="public-question-review" hidden><summary id="openQuestionTitle">回答待ちの公開質問</summary><div id="openQuestionRows"></div></details>
       <div id="log" class="log collapsed"></div>
       <button id="logToggleBtn" class="log-toggle">ログを全部見る</button>
@@ -6896,22 +6899,35 @@ function renderExecutionPublicReview(targetId){
  }).join('');
  rows.innerHTML=html?html+'<p class="muted">COの真偽や処刑先を決めるものではありません。</p>':'';
 }
+function publicPersonLogRows(resolved,publicReplies,personId,includeAbout,legacySpeaker){
+ return resolved.filter(({row,event})=>{
+  if((row.visibility!=null&&row.visibility!=='public')||(event?.visibility!=null&&event.visibility!=='public'))return false;
+  if(!event)return legacySpeaker(row)===personId;
+  if(event.speakerId===personId)return true;
+  if(!includeAbout||publicReplies.get(event.id)!==event)return false;
+  return event.subjectId===personId||event.recipientId===personId||publicReplies.get(event.replyTo)?.speakerId===personId;
+ });
+}
 renderLog=(forceNewest=false)=>{
  if(!state)return;renderLogFilterOptions();
  const filter=state.logPersonFilterId,person=filter!=null&&filter!==''?byId(+filter):null;
  const {resolved,publicReplies}=readPublicDiscussionLog();
+ const includeAbout=!!person&&state.logPersonIncludeAbout===true,option=$('#logAboutOption'),toggle=$('#logAboutToggle');
+ if(option)option.hidden=!person;
+ if(toggle)toggle.checked=includeAbout;
  renderPublicQuestionReview(publicReplies);
- const rows=person?resolved.filter(({row,event})=>event?event.speakerId===person.id:q6LegacyLogSpeaker(row)===person.id):resolved;
+ const rows=person?publicPersonLogRows(resolved,publicReplies,person.id,includeAbout,q6LegacyLogSpeaker):resolved;
  const panel=$('#log'),bounds=panel.getBoundingClientRect();
  const opened=[...panel.querySelectorAll('details[data-quote-for][open]')];
  const expanded=new Set(opened.map(node=>node.dataset.quoteFor));
- const sameLog=panel._jinroLogState===state&&panel.dataset.logSpeaker===String(filter??'');
+ const viewKey=String(filter??'')+(includeAbout?':about':'');
+ const sameLog=panel._jinroLogState===state&&panel.dataset.logSpeaker===viewKey;
  const visible=node=>{const r=node.getBoundingClientRect();return r.bottom>bounds.top&&r.top<bounds.bottom;};
  const quote=sameLog&&!forceNewest&&opened.find(visible);
  const reading=sameLog&&!forceNewest&&panel.scrollHeight-panel.clientHeight-panel.scrollTop>28;
  const rowAnchor=reading&&!quote?[...panel.children].find(visible):null;
  const anchor=quote||rowAnchor,offset=anchor?.getBoundingClientRect().top;
- panel._jinroLogState=state;panel.dataset.logSpeaker=String(filter??'');
+ panel._jinroLogState=state;panel.dataset.logSpeaker=viewKey;
  panel.innerHTML=rows.length?rows.map(({row,event,index})=>`<div data-log-row="${index}">${event?discussionLogHTML(event,publicReplies,expanded):`<p class="system-log ${escapeHtml(row.cls||'')}">${escapeHtml(row.msg)}</p>`}</div>`).join(''):'<p class="muted">この人物の発言はまだありません。</p>';
  const replacement=quote?[...panel.querySelectorAll('details[data-quote-for][open]')].find(node=>node.dataset.quoteFor===quote.dataset.quoteFor):
    rowAnchor?[...panel.children].find(node=>node.dataset.logRow===rowAnchor.dataset.logRow):null;
@@ -9018,6 +9034,12 @@ $("#navFlow").onclick=openFlowMenu;
 $("#logPersonFilter").addEventListener("change",e=>{
   if(!state)return;
   state.logPersonFilterId=e.target.value===""?null:+e.target.value;
+  renderLog(true);
+  q81Persist('operation');
+});
+$("#logAboutToggle").addEventListener("change",e=>{
+  if(!state||state.logPersonFilterId==null||!byId(state.logPersonFilterId))return;
+  state.logPersonIncludeAbout=e.target.checked===true;
   renderLog(true);
   q81Persist('operation');
 });

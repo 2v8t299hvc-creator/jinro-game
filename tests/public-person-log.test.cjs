@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
-const source=html.slice(html.indexOf('function publicPersonLogRows('),html.indexOf('renderLog=(forceNewest=false)=>{'));
+const source=html.slice(html.indexOf('function publicLogViewSubject('),html.indexOf('renderLog=(forceNewest=false)=>{'));
 const select=vm.runInNewContext(source+';publicPersonLogRows',{});
 const people=2, legacy=row=>row.speaker;
 const own={id:1,speakerId:2,subjectId:4},about={id:2,speakerId:3,subjectId:2},
@@ -24,4 +24,14 @@ test('subject, explicit recipient and actual public reply are included in order 
 test('a private or unlisted original cannot bring unrelated replies into the filtered view',()=>{
  assert.deepEqual(ids(select(rows,new Map([[4,inferredReply]]),people,true,legacy)),[1,'old']);
  assert.deepEqual(ids(select([row(about,'internal'),row(hiddenAbout),row(addressed)],pub,people,true,legacy)),[3]);
+});
+
+test('a public current-view answer is searchable for the actual third person, not by unverified reason fields',()=>{
+ const base={speakerId:4,subjectId:4,recipientId:3,command:'answer',variant:'positionAnswer',viewSubjectId:2,topicForReason:{targetId:2},participants:{viewSubjectId:2}};
+ const yes={...base,id:10},internal={...base,id:11},undeclared={...base,id:12,viewSubjectId:undefined},
+   mismatched={...base,id:13,topicForReason:{targetId:3}},unlisted={...base,id:14},wrongKind={...base,id:15,variant:'other'};
+ const mixed=[row(yes),row(internal,'private'),row(undeclared),row(mismatched),row(unlisted),row(wrongKind)];
+ const allPublic=new Map([yes,internal,undeclared,mismatched,wrongKind].map(e=>[e.id,e]));
+ assert.deepEqual(ids(select(mixed,allPublic,2,true,legacy)),[10]);
+ assert.deepEqual(ids(select(mixed,allPublic,2,false,legacy)),[]);
 });

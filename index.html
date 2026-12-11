@@ -6829,7 +6829,8 @@ function discussionLogHTML(e,publicReplies=new Map(),expanded=new Set()){
  const speaker=byId(e.speakerId);if(!speaker)return '';
  const recipient=discussionLogRecipient(e),target=recipient!=null?` » ${escapeHtml(byId(recipient).name)}`:'';
  const command=e.relation?.type==='supplement'?'補足':LOG_COMMAND_LABELS[e.command]||'発言';
- const about=(['question','answer','agree','rebut'].includes(e.command)||e.relation?.type==='supplement')&&e.subjectId!=null&&byId(e.subjectId)&&e.subjectId!==recipient?`<div class="discussion-context">話題：${escapeHtml(byId(e.subjectId).name)}</div>`:'';
+ const aboutId=publicLogViewSubject(e,publicReplies)??e.subjectId;
+ const about=(['question','answer','agree','rebut'].includes(e.command)||e.relation?.type==='supplement')&&aboutId!=null&&byId(aboutId)&&aboutId!==recipient?`<div class="discussion-context">話題：${escapeHtml(byId(aboutId).name)}</div>`:'';
  const reference=discussionReplyReference(e,publicReplies,expanded);
  return `<div class="discussion-row"><div class="discussion-head"><span class="discussion-speaker">${escapeHtml(speaker.name)}</span><span class="discussion-command">${command}${target}</span></div>${about}<div class="discussion-body">${escapeHtml(e.text)}</div>${reference}</div>`;
 }
@@ -6899,13 +6900,21 @@ function renderExecutionPublicReview(targetId){
  }).join('');
  rows.innerHTML=html?html+'<p class="muted">COの真偽や処刑先を決めるものではありません。</p>':'';
 }
+// In a public current-view answer, the question's subject is the respondent,
+ // not the actual person the respondent is discussing. Use only validated public answers.
+function publicLogViewSubject(e,publicReplies){
+ if(publicReplies.get(e.id)!==e||e.command!=='answer'||e.variant!=='positionAnswer'||
+    !Number.isInteger(e.viewSubjectId)||e.viewSubjectId!==e.topicForReason?.targetId||
+    e.viewSubjectId!==e.participants?.viewSubjectId)return null;
+ return e.viewSubjectId;
+}
 function publicPersonLogRows(resolved,publicReplies,personId,includeAbout,legacySpeaker){
  return resolved.filter(({row,event})=>{
   if((row.visibility!=null&&row.visibility!=='public')||(event?.visibility!=null&&event.visibility!=='public'))return false;
   if(!event)return legacySpeaker(row)===personId;
   if(event.speakerId===personId)return true;
   if(!includeAbout||publicReplies.get(event.id)!==event)return false;
-  return event.subjectId===personId||event.recipientId===personId||publicReplies.get(event.replyTo)?.speakerId===personId;
+  return event.subjectId===personId||event.recipientId===personId||publicLogViewSubject(event,publicReplies)===personId||publicReplies.get(event.replyTo)?.speakerId===personId;
  });
 }
 renderLog=(forceNewest=false)=>{

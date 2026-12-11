@@ -288,3 +288,23 @@ test('execution review uses public reports and linked named remarks, with no hid
  assert.match(html,/renderExecutionPublicReview\(p.id\)/);
  assert.match(html,/escapeHtml\(e.text\)/);
 });
+
+const impass=vm.runInNewContext(html.slice(html.indexOf('function publicDiscussionAtImpass('),html.indexOf('function showStalledDiscussionChoice('))+';publicDiscussionAtImpass');
+test('only actual 2nd-day-or-later stalled public discussion shows the optional CO doorway',()=>{
+ const context={day:2,phase:'day',players:[{id:1,alive:true,role:'seer',claimed:null},{id:2,alive:true}],
+   publicRoleCounts:{seer:1},discussion:{dayState:{2:{runs:1}}}};
+ const flow={domain:'execution',selection:'pool',action:'gray'};
+ const e=[{id:'p',day:2,command:'propose',flow},{id:'h1',day:2,command:'hold',variant:'positionHold',speakerId:1},{id:'h2',day:2,command:'hold',variant:'positionHold',speakerId:2}];
+ const calc=(x=context,es=e)=>impass(x,new Map(es.map(z=>[z.id,z])),x=>x.flow);
+ assert(calc());
+ assert(calc({...context,players:[{id:1,alive:true,role:'wolf'},{id:2,alive:true}]}),'only published CO matters');
+ assert(!calc({...context,day:1}));assert(!calc({...context,phase:'night'}));
+ assert(!calc({...context,selectionMode:'execute'}));assert(!calc({...context,discussion:{dayState:{2:{runs:0}}}}));
+ assert(!calc({...context,players:[{id:1,alive:true,claimed:'seer'}]}));
+ assert(!calc(context,[...e,{id:'s',day:2,command:'suspect',subjectId:1}]));
+ assert(!calc(context,[...e,{id:'n',day:2,command:'propose',flow:{...flow,selection:'person'}}]));
+ assert(!calc(context,[e[0],e[1],{...e[2],speakerId:1}]));
+ assert(!calc(context,[e[0],e[1],{...e[2],day:1}]));
+ assert(!calc(context,[e[0],e[1],{...e[2],visibility:'private'}]));
+ assert.match(html,/publicDiscussionAtImpass\(state,readPublicDiscussionLog\(\)\.publicReplies,q4PolicyOf\)\)openCoMenu\(\)/);
+});

@@ -165,6 +165,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .bottom-nav-inner{grid-template-columns:repeat(4,minmax(0,1fr))}
 .opening-co-choice{margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:10px}
 .opening-co-choice p{margin:0 0 6px}.opening-co-choice button{min-height:44px}
+.stalled-discussion-co:not([hidden]){margin-top:7px;display:flex;flex-wrap:wrap;align-items:center;gap:7px}.stalled-discussion-co small{flex:1 1 170px;color:var(--muted)}.stalled-discussion-co button{min-height:44px;flex:0 1 auto}
 </style>
 </head>
 <body>
@@ -240,7 +241,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <button id="logToggleBtn" class="log-toggle">ログを全部見る</button>
     </div>
 
-    <div class="card compact-section"><button id="discussionBtn">議論を促す</button><button id="playerDiscussionBtn" class="secondary" hidden disabled style="display:none">自分の意見を話す</button><div id="discussionStatus" class="muted" aria-live="polite"></div></div>
+    <div class="card compact-section"><button id="discussionBtn">議論を促す</button><button id="playerDiscussionBtn" class="secondary" hidden disabled style="display:none">自分の意見を話す</button><div id="discussionStatus" class="muted" aria-live="polite"></div><div id="stalledDiscussionCo" class="stalled-discussion-co" hidden><small>まだ個人を挙げる根拠が出ていません。伏せて議論を続けるか、占いCOを募ることもできます。</small><button id="stalledDiscussionCoBtn" type="button" class="secondary">COメニューを見る</button></div></div>
     <div class="card compact-section" id="saveNotice"><div id="saveStatus" class="muted" aria-live="polite">進行は端末に自動保存します。</div><button id="retrySaveBtn" class="secondary" hidden>もう一度保存する</button><div class="row"><button id="exportSaveBtn" class="secondary">現在の村をファイルに退避</button><button id="importSaveBtn" class="secondary">退避ファイルを開く</button><input id="importSaveFile" type="file" accept=".json,.jinro,application/json" hidden></div><div id="transferStatus" class="muted" aria-live="polite"></div><hr><div class="row"><button id="exportPublicBoardBtn" class="secondary">公開盤面を書き出す</button></div><div class="muted">計算機用・秘密の役職や非公開結果は含めません。</div><div id="publicBoardExportStatus" class="muted" aria-live="polite"></div></div>
     <div id="actionPanel" class="hidden"></div>
 
@@ -6190,8 +6191,31 @@ function encourageDiscussion(){
  }
  return result;
 }
+function publicDiscussionAtImpass(context,publicReplies,policyOf){
+ if(!context||context.phase!=='day'||context.day<2||context.winner||context.selectionMode||
+    !(context.publicRoleCounts?.seer>0)||context.players.some(p=>p.alive&&p.claimed==='seer')||
+    !(context.discussion?.dayState?.[context.day]?.runs>0))return false;
+ const today=[...publicReplies.values()].filter(e=>e.day===context.day&&(e.visibility==null||e.visibility==='public'));
+ if(today.some(e=>!['hold','question','organize'].includes(e.command)&&e.subjectId!=null))return false;
+ const holds=today.filter(e=>e.command==='hold'&&e.variant==='positionHold');
+ if(new Set(holds.map(x=>x.speakerId)).size<2)return false;
+ let pool=false;
+ for(const e of today){
+  if(e.command!=='propose')continue;const f=policyOf(e);
+  if(f?.domain!=='execution')continue;
+  if(f.selection==='person')return false;
+  if(f.action==='gray'&&f.selection==='pool')pool=true;
+ }
+ return pool;
+}
+function showStalledDiscussionChoice(){
+ const row=$('#stalledDiscussionCo');
+ row.hidden=!state||!isDiscussionVillage()||q81DiscussionBusy||
+  !publicDiscussionAtImpass(state,readPublicDiscussionLog().publicReplies,q4PolicyOf);
+}
 function renderDiscussionControls(){
  const button=$('#discussionBtn'),label=$('#discussionStatus');if(!button||!label)return;
+ showStalledDiscussionChoice();
  if(!state){button.disabled=true;return;}
  if(!isDiscussionVillage()){button.disabled=true;label.textContent='旧保存：従来の発言ルール';return;}
  const limit=discussionLimits(),day=state.discussion?.dayState?.[state.day];
@@ -8034,6 +8058,9 @@ const quality7SelfArgumentCommit=commitDiscussionSpeech;
 commitDiscussionSpeech=(observer,c)=>q71ArgumentAllowed(observer,c)?quality7SelfArgumentCommit(observer,c):null;
 
 $("#discussionBtn").onclick=encourageDiscussion;
+$('#stalledDiscussionCoBtn').onclick=()=>{
+ if(state&&isDiscussionVillage()&&!q81DiscussionBusy&&publicDiscussionAtImpass(state,readPublicDiscussionLog().publicReplies,q4PolicyOf))openCoMenu();
+};
 $("#playerCount").addEventListener("input",()=>{selectedRolePreset=null;renderRoleConfig()});
 $("#firstVictimEnabled").addEventListener("change",()=>{if(selectedRolePreset!=null)applyRolePreset(selectedRolePreset);else updateSum()});
 $("#startBtn").onclick=startGame;

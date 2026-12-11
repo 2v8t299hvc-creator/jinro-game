@@ -88,6 +88,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .confirm-list{display:grid;gap:6px;margin:10px 0}
 .confirm-item{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
 .confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#reviewExecutionLogBtn{grid-column:1/-1;min-height:44px}
 .execution-public-review{margin:4px 0 8px;border:1px solid var(--line);border-radius:9px;padding:0 8px;overflow-wrap:anywhere}
 .execution-public-review[hidden]{display:none}
 .execution-public-review summary{padding:7px 0;min-height:44px;align-content:center;cursor:pointer}
@@ -264,6 +265,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <div class="confirm-actions">
         <button id="confirmExecuteBtn">確認して処刑</button>
         <button id="cancelExecuteBtn" class="secondary">戻る</button>
+        <button type="button" id="reviewExecutionLogBtn" class="secondary">処刑せずにこの人の公開ログを読む</button>
       </div>
     </div>
 
@@ -2285,6 +2287,21 @@ function cancelExecution(){
   $("#confirmSheet").classList.add("hidden");
   state.pendingExecution=null;
   renderAll();
+}
+
+function reviewExecutionLog(){
+ const person=state&&byId(state.pendingExecution);
+ if(!person?.alive||state.phase!=='day'||state.winner||$('#confirmSheet').classList.contains('hidden'))return false;
+ state.logPersonFilterId=person.id;
+ state.logPersonIncludeAbout=true;
+ cancelExecution();
+ $('#log').classList.remove('collapsed');
+ $('#logToggleBtn').textContent='ログをたたむ';
+ const control=$('#logPersonFilter');
+ control?.focus?.({preventScroll:true});
+ control?.scrollIntoView?.({block:'start'});
+ q81Persist('operation');
+ return true;
 }
 
 // 狼騙り占い：公開材料から合法な対象×判定を列挙してから戦略を比較する。
@@ -9119,6 +9136,7 @@ $("#resetBtnTop").onclick=reset;
 $("#actionSheetClose").onclick=closeActionSheet;
 $("#confirmExecuteBtn").onclick=confirmExecution;
 $("#cancelExecuteBtn").onclick=cancelExecution;
+$("#reviewExecutionLogBtn").onclick=reviewExecutionLog;
 $("#navCo").onclick=openCoMenu;
 $("#openingCoBtn").onclick=()=>{if(q817OfferOpeningCo(state))openCoMenu();};
 $("#navSeer").onclick=openSeerMenu;

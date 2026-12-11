@@ -93,7 +93,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 .execution-public-review summary{padding:7px 0;min-height:44px;align-content:center;cursor:pointer}
 #executionPublicRows{max-height:124px;max-height:min(124px,29dvh);overflow:auto;overscroll-behavior:contain;font-size:12px;padding:0 0 6px}
 #executionPublicRows .execution-comment{margin:4px 0 6px;border-left:2px solid var(--accent);padding-left:7px}
-@media(max-height:400px){.confirm-sheet:has(.execution-public-review:not([hidden])){max-height:calc(100dvh - 90px);overflow:auto}.confirm-sheet:has(.execution-public-review:not([hidden])) .confirm-actions{position:sticky;bottom:0;background:#141923;padding-top:4px}}
+@media(max-height:400px){.execution-keep-warning{color:#ffe7af;background:#302819;border-left:3px solid #e7ad54;border-radius:6px;padding:6px 9px;margin:6px 0;font-size:13px;line-height:1.4}.execution-keep-warning[hidden]{display:none!important}.confirm-sheet:has(.execution-public-review:not([hidden]), .execution-keep-warning:not([hidden])){max-height:calc(100dvh - 90px);overflow:auto}.confirm-sheet:has(.execution-public-review:not([hidden]), .execution-keep-warning:not([hidden])) .confirm-actions{position:sticky;bottom:0;background:#141923;padding-top:4px}}
 
 .player-row.dimmed{opacity:.22;filter:saturate(.35)}
 .player-row.selectable{cursor:pointer;outline:1px solid transparent}
@@ -259,6 +259,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
       <div style="font-weight:800">処刑前の確認</div>
       <div id="confirmTarget" class="muted" style="margin-top:4px"></div>
       <div id="confirmInstructions" class="confirm-list"></div>
+      <p id="executionKeepWarning" class="execution-keep-warning" hidden></p>
       <details id="executionPublicReview" class="execution-public-review" hidden><summary>この人の公開材料</summary><div id="executionPublicRows"></div></details>
       <div class="confirm-actions">
         <button id="confirmExecuteBtn">確認して処刑</button>
@@ -2225,6 +2226,7 @@ function showExecutionConfirmation(){
     : `<div class="confirm-item muted">今夜の指示はありません</div>`;
 
   renderExecutionPublicReview(p.id);
+  renderExecutionKeepWarning(p.id);
   $("#confirmSheet").classList.remove("hidden");
 }
 
@@ -5391,8 +5393,12 @@ function buildRoleTruthSpeechCandidates(observer){
 // 公開事実だけから飼いと吊り提案を評価。実投票/秘密役職/夜の実結果は参照しない。
 function buildPublicExecutionEvaluation(observer){
   const {context,roles}=buildSpeechPublicInformation();
+  const currentPublic=({record:r,source}={})=>!!r&&typeof r.black==='boolean'&&
+    Number.isInteger(r.day)&&r.day>=1&&r.day<=state.day&&
+    (r.visibility==null||r.visibility==='public')&&(source?.visibility==null||source.visibility==='public');
+  const seerRows=context.seerRows.filter(currentPublic),mediumRows=context.mediumRows.filter(currentPublic);
   const colors=new Map(),wolfEvidence=new Map();
-  for(const row of [...context.seerRows,...context.mediumRows]){
+  for(const row of [...seerRows,...mediumRows]){
     const r=row.record,role=r.seerId!=null?"seer":"medium",sourceId=r.seerId??r.mediumId;
     if(context.broken.has(sourceId)||publiclyKnownRoleFor(sourceId,context.confirmed)!==role)continue;
     if(!context.people.some(p=>p.id===r.targetId))continue;
@@ -5411,7 +5417,7 @@ function buildPublicExecutionEvaluation(observer){
   // A white report alone is not proof against a fox, especially in a legacy non-lethal opening.
   // A living target of a confirmed true seer does exclude a fox if that reading could have killed it.
   const aliveIds=new Set(alive.map(p=>p.id)),ruledOutFox=new Set();
-  for(const {record:r,source} of context.seerRows){
+  for(const {record:r,source} of seerRows){
     if(r.black!==false||(r.visibility!=null&&r.visibility!=='public')||(source?.visibility!=null&&source.visibility!=='public')||!aliveIds.has(r.targetId)||
       !Number.isInteger(r.day)||r.day<1||!(r.day<=state.day)||!divinationKillsFox(r.day)||
       context.broken.has(r.seerId)||publiclyKnownRoleFor(r.seerId,context.confirmed)!=='seer'||
@@ -5444,7 +5450,7 @@ function buildPublicExecutionEvaluation(observer){
       if(validWolves&&knownWolves.length===initialWolves)continue;
       // 真の白等で非狼が公開確定した人を、他の黒だけで狼疑いとして吊らない。
       if(colors.get(id)?.has(false))continue;
-      const rows=context.seerRows.filter(row=>row.record.targetId===id&&row.record.black&&
+      const rows=seerRows.filter(row=>row.record.targetId===id&&row.record.black&&
         !context.broken.has(row.record.seerId)&&(roles.roles.seer[row.record.seerId]?.score??0)>=60);
       rows.sort((a,b)=>roles.roles.seer[b.record.seerId].score-roles.roles.seer[a.record.seerId].score);
       const row=rows[0];if(!row)continue;
@@ -6887,6 +6893,18 @@ function publicExecutionReview(context,targetId,publicReplies,policyOf){
  }).map(e=>e.id));
  const talk=eligible.filter(e=>named.has(e.id)||named.has(e.replyTo)&&['agree','rebut','defend'].includes(e.command)).slice(-3);
  return {reports:reports.slice(0,8),talk};
+}
+function publicExecutionKeepWarning(targetId,evaluation){
+ const {remainingWolves,fox,keep}=evaluation||{};
+ if(remainingWolves?.consistent!==true||remainingWolves.exactOne!==true||fox?.possible!==true||keep?.keepId!==targetId)return '';
+ const risk='公開情報ではこの人が最後の人狼。妖狐が残っていれば、今処刑すると妖狐の勝利です。';
+ return keep.active?risk+' 今日は残して、別の候補を考える手もあります。':risk;
+}
+function renderExecutionKeepWarning(targetId){
+ const note=$('#executionKeepWarning');
+ const visible=state.phase==='day'&&!state.winner&&byId(targetId)?.alive;
+ const warning=visible?publicExecutionKeepWarning(targetId,buildPublicExecutionEvaluation({id:-1})):'';
+ note.hidden=!warning;note.textContent=warning;
 }
 function renderExecutionPublicReview(targetId){
  const root=$('#executionPublicReview'),rows=$('#executionPublicRows');

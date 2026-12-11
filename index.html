@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.49</title>
+<title>個人用人狼アプリ v2.20.0-quality8.50</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.49">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.50">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.49";
+const GAME_VERSION="2.20.0-quality8.50";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -8960,11 +8960,51 @@ function q822ReversalText(p,c){
   default:return `${to}、${subject}のこと、${contrast(q84Young(p)?simple:usual,'って言ってたけど')}んだね。何がきっかけだった？`;
  }
 }
+// Defend against a live public stance, not a private or superseded sound bite.
+function q850LiveSelfDefense(p,c,context=state,publicRows=readPublicDiscussionLog().publicReplies){
+ const events=context.discussion?.events||[],index=events.findIndex(e=>e.id===c.replyTo),source=events[index];
+ const visible=e=>!!e&&publicRows.get(e.id)===e&&e.phase==='day'&&Number.isInteger(e.day)&&
+  e.day>=Math.max(1,context.day-1)&&e.day<=context.day&&
+  (e.visibility==null||e.visibility==='public')&&!hasPrivateSpeechData(e.evidence||[]);
+ if(!visible(source)||source.speakerId!==c.recipientId||source.subjectId!==p.id||
+   !context.players.some(x=>x.id===source.speakerId&&x.alive))return null;
+ const base=discussionProposition(source,context),opposite={wolf:'deny',execution:'keep',roleTrust:'affirm'}[base.issue];
+ if(!opposite||base.direction!==({wolf:'affirm',execution:'execute',roleTrust:'deny'}[base.issue]))return null;
+ const follow=events.slice(index+1).filter(e=>e.speakerId===source.speakerId&&e.subjectId===p.id&&visible(e)&&
+   ['answer','suspect','trust','propose','agree','rebut','defend'].includes(e.command)).map(e=>discussionProposition(e,context))
+  .filter(e=>e.issue===base.issue&&e.role===base.role&&[base.direction,opposite].includes(e.direction)).at(-1);
+ if(follow?.direction===opposite)return null;
+ return base.issue;
+}
+function q850DefenseText(p,c,issue){
+ const who=morningName(p,c.recipientId);
+ if(issue==='wolf')switch(p.characterId){
+  case 'kaede':return `${who}、……僕のどの発言が引っかかった？ 話が食い違ってるなら、そこから確かめたいな。`;
+  case 'momiji':return `${who}、俺を疑うならそこは聞く。でも怪しいって言葉だけで終わりにするなよ。どこでそう見えた？`;
+  case 'melbon':return `${who}、私を疑っている点は分かりました。判断材料を一つずつ確かめさせていただけますか。`;
+  case 'milk':return `${who}、ぼくの話で、へんだなって思ったところがあった？ そこならちゃんと話すよ。`;
+  case 'wanunu_iii':return `${who}、ぼくはそれにはうなずけないぞ。どこがあやしかったか、いっしょに確かめよう。`;
+ }
+ if(issue==='execution')switch(p.characterId){
+  case 'kaede':return `${who}、僕を吊る話は、まだ決めないでほしい。聞きたいことがあるなら、先に僕が答えるよ。`;
+  case 'momiji':return `${who}、俺吊りには反対だ。名前だけ決める前に、今日の話をもう一度見てくれ。`;
+  case 'melbon':return `${who}、私を今日処刑する案には賛成できません。疑問が残っているなら、投票の前にお答えします。`;
+  case 'milk':return `${who}、ぼくをつるのは待って。決める前に、ぼくの話も聞いてほしいな。`;
+ }
+ if(issue==='roleTrust')switch(p.characterId){
+  case 'kaede':return `${who}、僕のCOで何か引っかかった？ 信じてって言うだけじゃ伝わらないから、そこから聞きたい。`;
+  case 'momiji':return `${who}、俺のCOが怪しいって？ じゃあ、どの話と食い違うか一つずつ見ようぜ。`;
+  case 'melbon':return `${who}、私のCOについて、疑問のある箇所を教えていただけますか。出した話を確認しましょう。`;
+  case 'milk':return `${who}、ぼくが役を名のったこと、どこがへんだった？ もう一回ちゃんと話すよ。`;
+ }
+ return null;
+}
 function q84Plan(p,c){
  if(!p||!c)return null;
  if(c.variant==='blackQualification'&&!q810BlackCounterFacts(p,c))return null;
  const refs=q84Evidence(c).filter(e=>e.type==='discussionStatement').map(e=>e.eventId),flow=q4PolicyOf(c),t=c.topic||c.topicForReason,summary=t?.details?.boardSummary;
  const plan={schemaVersion:1,purpose:null,referenceIds:refs};
+ if(c.variant==='selfDefense'&&!q850LiveSelfDefense(p,c))return null;
  if(c.variant==='changedBlack843')return q843RetractionText(p,c)?{...plan,purpose:'reviseExecution'}:null;
  if(c.variant==='conversationSummary'||c.summaryIds){const relation=q84Summary(c);return relation?{...plan,purpose:'compareDisagreement',summary:relation}:null;}
  if(c.variant==='noConclusion'&&!c.replyTo||t?.variant==='basicWait'||t?.variant==='morningInfo')return null;
@@ -8991,10 +9031,10 @@ discussionText=(p,c)=>{
  const t=c.topic||c.topicForReason,summary=t?.details?.boardSummary,flow=q4PolicyOf(c),a=t?.details?.assessment;
  if(summary)return summary.kind==='board'?q84BoardText(p,summary.data):summary.kind==='night'?q84NightText(p,c,summary.data):q84ViewText(p,summary.data);
  if(a)return q84AssessmentText(p,a)||'';
- if(c.variant==='selfDefense'&&['milk','wanunu_iii','momiji'].includes(p.characterId)){
-  const issue=discussionProposition(c).issue,to=morningName(p,c.recipientId);
-  if(issue==='wolf')return p.characterId==='milk'?`${to}、ぼくはおおかみじゃないよ！その疑いはちがうよ！`:p.characterId==='wanunu_iii'?`${to}、ぼくはおおかみじゃないぞ。`:`${to}、俺は狼じゃない！その疑いは違うぞ！`;
+ if(c.variant==='selfDefense'){
+  const line=q850DefenseText(p,c,discussionProposition(c).issue);if(line)return line;
  }
+
  if(flow){
   if(c.command==='agree')return q84PreviousText(p,c);
   const compared=t?.details?.comparedPolicyIds;if(compared){const events=compared.map(q84Event);if(events.some(e=>!e)||classifyDiscussionRelation(events[0],events[1])!=='rebut')return '';const label=e=>{const f=q4PolicyOf(e);return f.selection==='person'?f.targets.map(id=>morningName(p,id)).join('・')+'を吊る案':({gray:'グレーから吊る案',mediumRoll:'霊媒を順に吊る案',catRun:'猫候補から吊る案',seerCompare:'占い候補から吊る案',broken:'破綻したCO者を吊る案'})[f.action]||'処刑案';};return `${morningName(p,events[0].speakerId)}は${label(events[0])}、${morningName(p,events[1].speakerId)}は${label(events[1])}を出している。${q4FlowSentence(p,flow)}`;}

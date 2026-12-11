@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.45</title>
+<title>個人用人狼アプリ v2.20.0-quality8.46</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.45">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.46">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.45";
+const GAME_VERSION="2.20.0-quality8.46";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -8896,10 +8896,27 @@ function q822ReversalText(p,c){
    return q.issue===v.issue&&q.role===v.role&&allowed.includes(q.direction);
  });
  if(!prior||discussionProposition(prior).direction===v.direction)return '';
+ if(events.slice(i+1).some(e=>{
+  if(!visible(e)||e.speakerId!==now.speakerId||e.subjectId!==now.subjectId||['question','hold','organize'].includes(e.command))return false;
+  const next=discussionProposition(e);
+  return next.issue===v.issue&&next.role===v.role&&allowed.includes(next.direction);
+ }))return '';
  const to=morningName(p,c.recipientId),subject=morningName(p,c.subjectId);
- if(q84Young(p))return `${to}、${subject}のこと、前と考えがちがうの？ 何を聞いて変わったか、おしえて。`;
- if(['melbon','cortes','naminami'].includes(p.characterId))return `${to}、${subject}への見方が前と変わったようですね。何がきっかけだったか、伺えますか？`;
- return `${to}、${subject}について、前と見方が変わったよね。何がきっかけだった？`;
+ const oldDirection=discussionProposition(prior).direction;
+ const when=prior.day===now.day?'さっき':prior.day+'日目';
+ const simple={affirm:'あやしい',deny:'あやしくない',execute:'つりたい',keep:'まだつらない'};
+ const usual={affirm:'怪しい',deny:'怪しくない',execute:'吊りたい',keep:'まだ吊らない'};
+ const contrast=(map,connector)=>`${when}は${map[oldDirection]}${connector}、今は${map[v.direction]}`;
+ switch(p.characterId){
+  case 'momiji':return `${to}、${subject}の話だ。${contrast(usual,'って言ってたけど')}んだな。何か引っかかる発言でもあったか？`;
+  case 'kaede':return `……${to}、${subject}のこと。${contrast(usual,'って言ってたけど')}んだね。見落としてたらごめん、何が変わったの？`;
+  case 'melbon':return `${to}、${subject}について、${contrast(usual,'とおっしゃっていましたが')}ということですね。判断を変えた材料を伺えますか？`;
+  case 'milk':return `${to}、${subject}のこと、${contrast(simple,'って言ってたけど')}の？ ぼくにもわけをおしえて。`;
+  case 'wanunu_iii':return `${to}、${subject}のこと、${contrast(simple,'って言ってたけど')}んだな。考えが変わるのはわるいことじゃないぞ。わけが聞きたいんだ。`;
+  case 'francois':return `${to}、${subject}は${contrast(usual,'と言っていたけど')}と。間に何があったんだい？`;
+  case 'cortes':case 'naminami':return `${to}、${subject}に関して、${contrast(usual,'とおっしゃっていましたが')}ということですか。お考えが変わった理由を聞かせていただけますか？`;
+  default:return `${to}、${subject}のこと、${contrast(q84Young(p)?simple:usual,'って言ってたけど')}んだね。何がきっかけだった？`;
+ }
 }
 function q84Plan(p,c){
  if(!p||!c)return null;

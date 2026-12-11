@@ -242,13 +242,21 @@ test('a neutral reversal question requires two visible opinions from the same sp
  });
  const p={id:4,characterId:'francois'},q={command:'question',recipientId:3,subjectId:2,replyTo:'D2',informationRequest:{kind:'missingReason',sourceEventId:'D2'}};
  const said=cast([a,b])(p,q);
- assert.match(said,/話し手C、グレーBについて、前と見方が変わった.*きっかけ/);
+ assert.match(said,/話し手C、グレーBは2日目は怪しいと言っていたけど、今は怪しくないと。間に何があった/);
  assert.doesNotMatch(said,/狼だ|処刑|黒/);
- assert.match(cast([a,b])({...p,characterId:'cortes'},q),/伺えますか/);
+ assert.match(cast([a,b])({...p,characterId:'melbon'},q),/判断を変えた材料を伺えますか/);
  assert.match(cast([a,b])({...p,characterId:'milk'},q),/おしえて/);
  for(const rows of [[b],[b,a],[{...a,visibility:'private'},b],[{...a,day:1},b],[{...a,day:4},b],[{...a,speakerId:1},b],[{...a,subjectId:1},b],[{...a,p:{...a.p,issue:'fox'}},b],[{...a,p:b.p},b],[a,{...b,reason:true}],[a,{...b,visibility:'private'}]])assert.equal(cast(rows)(p,q),'');
  assert.equal(cast([a,b],['D2'])(p,q),'');
  assert.equal(cast([a,b])(p,{...q,informationRequest:{kind:'statementDetail',sourceEventId:'D2'}}),'');
+ const voices=['momiji','kaede','melbon','milk','wanunu_iii'].map(characterId=>cast([a,b])({...p,characterId},q));
+ assert.equal(new Set(voices).size,5);
+ for(const voice of voices)assert.match(voice,/グレーB.*2日目.*(?:怪しい.*今は怪しくない|あやしい.*今はあやしくない)/);
+ const follow={...b,id:'D3',command:'answer',reason:true};
+ assert.equal(cast([a,b,follow],['D1','D2','D3'])(p,q),'');
+ assert.equal(cast([a,b,{...follow,visibility:'private'}],['D1','D2','D3'])(p,q),said);
+ const x={...a,day:3,p:{issue:'execution',direction:'keep',role:null}},y={...b,p:{issue:'execution',direction:'execute',role:null}};
+ assert.match(cast([x,y])(p,q),/さっきはまだ吊らないと言っていたけど、今は吊りたい/);
  assert.match(html,/const reversal=q822ReversalText\(p,c\);if\(reversal\)return reversal/);
 });
 

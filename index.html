@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.76</title>
+<title>個人用人狼アプリ v2.20.0-quality8.77</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.76">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.77">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -7951,7 +7951,35 @@ function q4FlowSentence(observer,flow){const board=q4State().boards[flow.boardId
 function q4FlowLabel(action){return {catRun:'猫ラン',gray:'グレー処刑',mediumRoll:'霊媒ローラー',seerCompare:'占いCOの比較・処刑',broken:'破綻したCO者の処刑',reconsider:'方針の再検討',guardSeer:'占い護衛',guardOther:'その他の護衛'}[action]||'方針の検討';}
 function q4ArgumentText(observer,d){const opinion=d.issue==='roleTrust'?(d.ownDirection==='affirm'?'本物寄りに見ている':'偽物寄りに見ている'):(d.ownDirection==='affirm'?'疑っている':'人狼ではなさそうと見ている');const name=id=>q4Name(observer,id),actor=name(d.actorId),target=name(d.subjectId)+(d.issue==='roleTrust'?'の'+morningRoleLabel(d.role)+'CO':'');const lines={opinionAgreement:`${actor}のこの意見には納得できる。${target}については、こちらも${opinion}。同じ意見であることと、村側かどうかは別だけど。`,sharedSuspicion:`${actor}のこの意見には納得できる。${target}については${d.ownDirection==='affirm'?'僕も疑っている':'僕も人狼ではなさそうと見ている'}。同じ意見だから村側だと決まるわけではないけど。`,opposedTarget:`${actor}の${target}への見方には引っかかる。こちらは${opinion}から、そこは違って見える。`,groundedInference:`${actor}のこの指摘は、実際の発言と照らしている。その意見は参考にしたい。`,consistentOpinion:`${actor}は前にも同じ根拠で同じ見方を説明していた。この点は一貫している。`,reasonedUpdate:`${actor}は新しい材料を挙げて見方を変えていた。その変更には筋が通っている。`,appropriateAnswer:`${actor}は聞かれた話に合う具体的な理由を答えていた。その説明は参考にしたい。`,cautiousJudgement:`${actor}はその根拠で断定できる範囲を確かめていた。急いで決めない姿勢は評価したい。`,weakRepeatedDefense:`${actor}は特定の相手を何度か庇っていたけど、理由がまだ具体的でない。そこは気になる。`,publicRefutation:`${actor}のこの見方は、${target}について今分かっていることと食い違う。意見が合うかどうかより、その反証を重く見たい。`};return (lines[d.kind]||'この発言の根拠を確認したい。').replaceAll('僕も',(CONVERSATION_FIRST_PERSON[observer.characterId]||'僕')+'も');}
 const q3PolicyText=discussionText;
-discussionText=(observer,c)=>{const d=c.topic?.details?.assessment||c.topicForReason?.details?.assessment,flow=q4PolicyOf(c);if(!d&&!flow)return q3PolicyText(observer,c);let text;if(c.command==='organize'&&c.topic?.details?.comparedPolicyIds){text=c.topic.details.comparedPolicyIds.map(id=>{const e=state.discussion.events.find(e=>e.id===id);return `${q4Name(observer,e.speakerId)}は${q4FlowLabel(q4PolicyOf(e).action)}を優先している。`;}).join('')+`この二つの案を、処刑の余裕と新しい結果で比べたい。`;}else if(d)text=q4ArgumentText(observer,d);else if(c.command==='question')text=`${q4Name(observer,c.recipientId)}、その方針は、どんな結果が出たら見直す${['melbon','cortes','naminami'].includes(observer.characterId)?'お考えですか？':'？'}`;else if(c.command==='answer'){text=`${q4Name(observer,c.recipientId)}、`+(flow.action==='mediumRoll'?'霊媒結果や破綻、新しいCOで内訳の見方が変われば、続けるか考え直す。処刑回数が足りなくなった時も同じだ。':flow.domain==='guard'?'新しいCOや破綻、真と分かる役職が出れば、護衛候補の優先順位を変える。':'新しい結果や具体的な疑い、破綻が出れば、処刑候補を考え直す。残りの処刑回数も見直す。');}else text=(c.command==='agree'?conversationFill(conversationVoice(observer).agree,{to:q4Name(observer,c.recipientId)}):c.command==='rebut'?conversationFill(conversationVoice(observer).rebut,{to:q4Name(observer,c.recipientId)}):'')+q4FlowSentence(observer,flow);const change=c.topic?.details?.policyChange;if(change)text=change.reason+'、今日は'+q4FlowLabel(flow.action)+'を考えたい。'+(flow.action==='catRun'?'真猫の道連れには気をつけたい。':'');return isAffinityVillage()?affinityTone(observer,c,naturalConversationText(text)):naturalConversationText(text);};
+// Ask how the public proposal could be revised; never suggest a result is known.
+function q877PolicyQuestion(id,to,flow){
+ const what=flow.domain==='execution'?'今日の吊り方':flow.domain==='guard'?'護衛先の決め方':'今の案';
+ const soft=flow.domain==='execution'?'つる人のきめかた':flow.domain==='guard'?'だれを守るか':'いまの案';
+ const lead=to+'、';
+ const lines={
+  joshua:`どんなことが分かったら、${what}を考え直す？ 僕もそこを聞いておきたいな。`,
+  geode:`新しい話が出たら、どこで${what}を変えるかい？ 今のうちに聞かせておくれよ。`,
+  albert:`${what}を変える条件を先に聞いておきたい。何が分かれば再検討する？`,
+  momiji:`${what}だけどさ、何が出たら考え直す？ そこ決めとこうぜ！`,
+  kaede:`……${what}、どんな話が出たら、いったん立ち止まって考え直す？`,
+  francois:`${what}は、何が変わればもう一度話すべきかな？ 案を出した君の考えを聞きたいね。`,
+  melbon:`${what}について、どんな新しい情報があれば見直しますか？ そこも伺えますか。`,
+  milk:`${soft}だけど、あとでどんなことがわかったら、もういっかい考えるの？`,
+  max:`${what}を変えるとしたら、何が分かったとき？`,
+  cortes:`${what}を見直すとすれば、どのような知らせがあったときでしょうか？`,
+  zaemon:`${what}を改めるのは、いかなる報せがあったときじゃ？ 余にも聞かせよ。`,
+  yamato:`${what}を改める目安は何でござるか？ 拙者はそこも聞いておきたい。`,
+  henry:`あの……どんな話が出たら、${what}をもう一度考えてもいいと思う？`,
+  dominic:`${what}、何が分かりゃ考え直すんだ？ 俺はそこも聞いときてえな。`,
+  pattino:`${what}さ、何が出たら別の案もアリ？ そこまで聞いていい？`,
+  makimura:`${what}を変えるならどんな時だ？ 俺は今のうちに聞いておきたい。`,
+  rixis:`${what}は、どんな事実が加われば見直す？ 最初にその線引きを聞いておきたい。`,
+  wanunu_iii:`${soft}、なにがわかったらもういっかい考える？ ぼくにもおしえてほしいぞ。`,
+  naminami:`${what}は、どんなお話が出たら考え直しますか？ ワタシも知っておきたいです！`
+ };
+ return lead+(lines[id]||`${what}は、どんなことが分かったら見直す？`);
+}
+discussionText=(observer,c)=>{const d=c.topic?.details?.assessment||c.topicForReason?.details?.assessment,flow=q4PolicyOf(c);if(!d&&!flow)return q3PolicyText(observer,c);let text;if(c.command==='organize'&&c.topic?.details?.comparedPolicyIds){text=c.topic.details.comparedPolicyIds.map(id=>{const e=state.discussion.events.find(e=>e.id===id);return `${q4Name(observer,e.speakerId)}は${q4FlowLabel(q4PolicyOf(e).action)}を優先している。`;}).join('')+`この二つの案を、処刑の余裕と新しい結果で比べたい。`;}else if(d)text=q4ArgumentText(observer,d);else if(c.command==='question')text=q877PolicyQuestion(observer.characterId,q4Name(observer,c.recipientId),flow);else if(c.command==='answer'){text=`${q4Name(observer,c.recipientId)}、`+(flow.action==='mediumRoll'?'霊媒結果や破綻、新しいCOで内訳の見方が変われば、続けるか考え直す。処刑回数が足りなくなった時も同じだ。':flow.domain==='guard'?'新しいCOや破綻、真と分かる役職が出れば、護衛候補の優先順位を変える。':'新しい結果や具体的な疑い、破綻が出れば、処刑候補を考え直す。残りの処刑回数も見直す。');}else text=(c.command==='agree'?conversationFill(conversationVoice(observer).agree,{to:q4Name(observer,c.recipientId)}):c.command==='rebut'?conversationFill(conversationVoice(observer).rebut,{to:q4Name(observer,c.recipientId)}):'')+q4FlowSentence(observer,flow);const change=c.topic?.details?.policyChange;if(change)text=change.reason+'、今日は'+q4FlowLabel(flow.action)+'を考えたい。'+(flow.action==='catRun'?'真猫の道連れには気をつけたい。':'');return isAffinityVillage()?affinityTone(observer,c,naturalConversationText(text)):naturalConversationText(text);};
 const q3PolicyAssessment=affinityLogicalAssessment;
 affinityLogicalAssessment=(observer,e)=>{const a=e.topic?.details?.assessment||e.topicForReason?.details?.assessment;if(!a&&e.relation?.type!=='supplement')return q3PolicyAssessment(observer,q4PolicyOf(e)?{...e,claim:null}:e);const known=grayKnownEventIds(observer),refs=a?.sourceEventIds||[e.replyTo],valid=refs.every(id=>known.has(id))&&(a?['consistentOpinion','groundedInference','reasonedUpdate','appropriateAnswer','cautiousJudgement','publicRefutation'].includes(a.kind):publicFoxPossibility(e.subjectId,buildSpeechPublicInformation()));const baseStatus=valid?'correct':'pending',L=personalityProfile(observer)?.stats.logic??3,rng=affinityRng(state.affinity.seed,e.id,observer.id,'logic'),status=valid&&affinityNext(rng)<[.22,.15,.08,.03,.01][L-1]?'incorrect':baseStatus;return {visibility:'private',baseStatus,status,misunderstood:status!==baseStatus,strength:1,hard:false,publicRelation:null,knownRefIds:refs.filter(id=>known.has(id))};};
 const q3PolicyCommit=commitDiscussionSpeech;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.77</title>
+<title>個人用人狼アプリ v2.20.0-quality8.78</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.77">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.78">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -7979,7 +7979,40 @@ function q877PolicyQuestion(id,to,flow){
  };
  return lead+(lines[id]||`${what}は、どんなことが分かったら見直す？`);
 }
-discussionText=(observer,c)=>{const d=c.topic?.details?.assessment||c.topicForReason?.details?.assessment,flow=q4PolicyOf(c);if(!d&&!flow)return q3PolicyText(observer,c);let text;if(c.command==='organize'&&c.topic?.details?.comparedPolicyIds){text=c.topic.details.comparedPolicyIds.map(id=>{const e=state.discussion.events.find(e=>e.id===id);return `${q4Name(observer,e.speakerId)}は${q4FlowLabel(q4PolicyOf(e).action)}を優先している。`;}).join('')+`この二つの案を、処刑の余裕と新しい結果で比べたい。`;}else if(d)text=q4ArgumentText(observer,d);else if(c.command==='question')text=q877PolicyQuestion(observer.characterId,q4Name(observer,c.recipientId),flow);else if(c.command==='answer'){text=`${q4Name(observer,c.recipientId)}、`+(flow.action==='mediumRoll'?'霊媒結果や破綻、新しいCOで内訳の見方が変われば、続けるか考え直す。処刑回数が足りなくなった時も同じだ。':flow.domain==='guard'?'新しいCOや破綻、真と分かる役職が出れば、護衛候補の優先順位を変える。':'新しい結果や具体的な疑い、破綻が出れば、処刑候補を考え直す。残りの処刑回数も見直す。');}else text=(c.command==='agree'?conversationFill(conversationVoice(observer).agree,{to:q4Name(observer,c.recipientId)}):c.command==='rebut'?conversationFill(conversationVoice(observer).rebut,{to:q4Name(observer,c.recipientId)}):'')+q4FlowSentence(observer,flow);const change=c.topic?.details?.policyChange;if(change)text=change.reason+'、今日は'+q4FlowLabel(flow.action)+'を考えたい。'+(flow.action==='catRun'?'真猫の道連れには気をつけたい。':'');return isAffinityVillage()?affinityTone(observer,c,naturalConversationText(text)):naturalConversationText(text);};
+// State what would change this particular plan, not what the hidden board says.
+function q878PolicyReviewFact(flow,young){
+ if(!flow)return '';
+ const key=flow.domain==='execution'&&flow.proposalKind==='black'?'black':flow.action;
+ return (young?{
+  black:'新しいうらないが前のこたえとちがったら、そのこたえだけでつるのはやめる',
+  gray:'いま気になってる話のりゆうがわかったら、ほかの人の話も聞き直す',
+  mediumRoll:'れいばいのこたえや話が変わったら、れいばいの人を順につるか考え直す',
+  catRun:'ねこだと言う人の話に、だれがねこか分かる手がかりが出たら、つる前に考え直す',
+  broken:'話が合わないと思ってたところが聞きまちがいなら、つる案は見直す',
+  guardSeer:'守ってほしい人のうらないが話と合わなくなったら、ほかに守りたい人を考える',
+  guardOther:'きょうの話を聞いて、明日どうしてもこたえを聞きたい人が変わったら、守ってほしい人も変える',
+  seerCompare:'新しいうらないが出たら、前のこたえとならべて、どっちの話にももういちど耳をかたむける',
+  reconsider:'きょう聞いた話のどこが変わったか、はっきりしたら考え直す'
+ }:{
+  black:'新しい判定が食い違ったら、黒一つで吊る案はいったん止める',
+  gray:'疑った発言に筋の通る説明が出たら、その理由はいったん外して他の発言と比べ直す',
+  mediumRoll:'霊媒の新しい結果で内訳の見方が変わったり、処刑の余裕がなくなったりしたら、順に吊り続けるか見直す',
+  catRun:'猫候補を見分ける材料が出たら、道連れの危険も含めて吊り先をもう一度比べる',
+  broken:'破綻の根拠だった食い違いに説明がついたら、破綻扱いのまま吊る案は見直す',
+  guardSeer:'護衛候補の占いに公開結果との食い違いが出たら、別の情報役と守る優先度を比べ直す',
+  guardOther:'新しいCOや結果で、翌日聞く必要のある報告が変わったら、護衛先の優先度を見直す',
+  seerCompare:'新しい判定が出たら、単に白黒を数えず、今までの占い先を選んだ経緯と照らし直す',
+  reconsider:'何の前提が変わったかを確かめ、新しい話がそこに関わるなら案を見直す'
+ })[key]||'';
+}
+function q878PolicyReviewAnswer(id,to,flow){
+ const young=id==='milk'||id==='wanunu_iii',fact=q878PolicyReviewFact(flow,young);
+ if(!fact)return '';
+ const leads={joshua:'僕なら、',geode:'おじさんならねえ、',albert:'条件を一つ挙げる。',momiji:'俺ならさ、',kaede:'……僕ならね、',francois:'そうだね。',melbon:'私なら、',milk:'ぼくだったら、',max:'僕が見たいのはそこだ。',cortes:'私なら、',zaemon:'余はこう考える。',yamato:'拙者なら、',henry:'えっと……僕なら、',dominic:'俺ならな、',pattino:'そうだなあ、',makimura:'俺なら、まずそこだ。',rixis:'見直す線は決めておける。',wanunu_iii:'ぼくだったら、',naminami:'ワタシなら、'};
+ const endings={geode:'よ。',momiji:'よ！',kaede:'かな。',melbon:'つもりです。',milk:'よ。',cortes:'と考えております。',zaemon:'ぞ。',yamato:'つもりでござる。',henry:'かな。',dominic:'ぜ。',pattino:'かな。',wanunu_iii:'ぞ。',naminami:'と思います！'};
+ return to+'、'+(leads[id]||'')+fact+(endings[id]||'。');
+}
+discussionText=(observer,c)=>{const d=c.topic?.details?.assessment||c.topicForReason?.details?.assessment,flow=q4PolicyOf(c);if(!d&&!flow)return q3PolicyText(observer,c);let text;if(c.command==='organize'&&c.topic?.details?.comparedPolicyIds){text=c.topic.details.comparedPolicyIds.map(id=>{const e=state.discussion.events.find(e=>e.id===id);return `${q4Name(observer,e.speakerId)}は${q4FlowLabel(q4PolicyOf(e).action)}を優先している。`;}).join('')+`この二つの案を、処刑の余裕と新しい結果で比べたい。`;}else if(d)text=q4ArgumentText(observer,d);else if(c.command==='question')text=q877PolicyQuestion(observer.characterId,q4Name(observer,c.recipientId),flow);else if(c.command==='answer'){text=q878PolicyReviewAnswer(observer.characterId,q4Name(observer,c.recipientId),flow)||`${q4Name(observer,c.recipientId)}、新しい根拠が出たら、今の案は見直す。`;}else text=(c.command==='agree'?conversationFill(conversationVoice(observer).agree,{to:q4Name(observer,c.recipientId)}):c.command==='rebut'?conversationFill(conversationVoice(observer).rebut,{to:q4Name(observer,c.recipientId)}):'')+q4FlowSentence(observer,flow);const change=c.topic?.details?.policyChange;if(change)text=change.reason+'、今日は'+q4FlowLabel(flow.action)+'を考えたい。'+(flow.action==='catRun'?'真猫の道連れには気をつけたい。':'');return isAffinityVillage()?affinityTone(observer,c,naturalConversationText(text)):naturalConversationText(text);};
 const q3PolicyAssessment=affinityLogicalAssessment;
 affinityLogicalAssessment=(observer,e)=>{const a=e.topic?.details?.assessment||e.topicForReason?.details?.assessment;if(!a&&e.relation?.type!=='supplement')return q3PolicyAssessment(observer,q4PolicyOf(e)?{...e,claim:null}:e);const known=grayKnownEventIds(observer),refs=a?.sourceEventIds||[e.replyTo],valid=refs.every(id=>known.has(id))&&(a?['consistentOpinion','groundedInference','reasonedUpdate','appropriateAnswer','cautiousJudgement','publicRefutation'].includes(a.kind):publicFoxPossibility(e.subjectId,buildSpeechPublicInformation()));const baseStatus=valid?'correct':'pending',L=personalityProfile(observer)?.stats.logic??3,rng=affinityRng(state.affinity.seed,e.id,observer.id,'logic'),status=valid&&affinityNext(rng)<[.22,.15,.08,.03,.01][L-1]?'incorrect':baseStatus;return {visibility:'private',baseStatus,status,misunderstood:status!==baseStatus,strength:1,hard:false,publicRelation:null,knownRefIds:refs.filter(id=>known.has(id))};};
 const q3PolicyCommit=commitDiscussionSpeech;
@@ -9396,10 +9429,9 @@ discussionText=(p,c)=>{
   }
   const compared=t?.details?.comparedPolicyIds;if(compared){const events=compared.map(q84Event);if(events.some(e=>!e)||classifyDiscussionRelation(events[0],events[1])!=='rebut')return '';const label=e=>{const f=q4PolicyOf(e);return f.selection==='person'?f.targets.map(id=>morningName(p,id)).join('・')+'を吊る案':({gray:'グレーから吊る案',mediumRoll:'霊媒を順に吊る案',catRun:'猫候補から吊る案',seerCompare:'占い候補から吊る案',broken:'破綻したCO者を吊る案'})[f.action]||'処刑案';};return `${morningName(p,events[0].speakerId)}は${label(events[0])}、${morningName(p,events[1].speakerId)}は${label(events[1])}を出している。${q4FlowSentence(p,flow)}`;}
   if(c.command==='question'||c.command==='answer'){
-   if(q84Young(p)&&flow.domain==='guard'){
+   if(q84Young(p)&&flow.domain==='guard'&&c.command==='question'){
     const target=flow.targets.map(id=>morningName(p,id)).join('か'),to=morningName(p,c.recipientId);
-    if(c.command==='question')return `${to}、${target||'その人'}があやしくなっても、守ってほしいの？`;
-    return `${to}、${target||'その人'}がにせものだと分かったら、守ってほしい人を考えなおす${p.characterId==='wanunu_iii'?'ぞ':'よ'}。`;
+    return `${to}、${target||'その人'}があやしくなっても、守ってほしいの？`;
    }
    return q84PreviousText(p,c);
   }

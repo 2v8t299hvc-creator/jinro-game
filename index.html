@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.64</title>
+<title>個人用人狼アプリ v2.20.0-quality8.65</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.64">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.65">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -8937,16 +8937,65 @@ q4FlowSentence=(p,f)=>{
  if(!reason)return young?'今日は、うらないの人とは別の人を守ってほしい。':'今日は占い以外の護衛を考えたい。';
  return `${target}${ids.length>1?'のいずれか':''}を${young?'守ってほしい':'護衛してほしい'}${p.characterId==='wanunu_iii'?'ぞ。':'。'}${reason}${young?(p.characterId==='wanunu_iii'?'ぞ。':'んだ。'):'からだ。'}`;
 };
+function q865AnswerGround(d,day,publicRows,observations,request,name){
+ if(d?.kind!=='appropriateAnswer'||d.direction!=='affirm'||d.scope!=='record'||!Array.isArray(d.sourceEventIds)||d.sourceEventIds.length!==2)return null;
+ const [q,a]=d.sourceEventIds.map(id=>publicRows.get(id));
+ if(!q||!a||q.phase!=='day'||a.phase!=='day'||q.command!=='question'||a.command!=='answer'||a.replyTo!==q.id||
+   a.speakerId!==d.actorId||q.speakerId===a.speakerId||q.recipientId!==a.speakerId||a.recipientId!==q.speakerId||
+   !Number.isInteger(q.day)||!Number.isInteger(a.day)||q.day<1||q.day>a.day||a.day>day||a.day<day-2||
+   [q,a].some(e=>e.visibility!=null&&e.visibility!=='public')||!graySpecificReason(q858PublicGrayEvents([a])[0]))return null;
+ const req=request(q);
+ if(!req||req.respondentId!==a.speakerId||req.subjectId!==a.subjectId)return null;
+ const open=req.kind==='currentView',row=observations.find(r=>r.visibility==='public'&&
+  r.kind===(open?'openViewAnswer':'responsiveAnswer')&&r.actorId===a.speakerId&&r.day===a.day&&
+  r.sourceEventIds?.length===2&&r.sourceEventIds[0]===q.id&&r.sourceEventIds[1]===a.id);
+ if(!row)return null;
+ const actor=name(row.actorId),asker=name(q.speakerId),target=row.targetId==null?null:name(row.targetId);
+ if(!actor||!asker||row.targetId!=null&&!target||open&&!target)return null;
+ const label=open?`${target}を挙げた理由`:
+  target?({roleTrust:`${target}のCOの見方`,execution:`${target}を吊る案`,wolf:`${target}を狼と見るかどうか`,fox:`${target}を狐と見るかどうか`}[req.issue]||`${target}への見方`):
+   {executionPolicy:'処刑の進め方',guardPolicy:'護衛の方針',informationPolicy:'情報の出し方',divinationPolicy:'占い先'}[req.issue];
+ return label?{actor,asker,label}:null;
+}
+function q865AnswerVoice(p,{actor,asker,label}){
+ switch(p.characterId){
+  case 'kaede':return `……${asker}が聞いた${label}の話、${actor}はちゃんと理由まで話してくれたね。そこは聞けてよかったな。`;
+  case 'momiji':return `${asker}が聞いた${label}か。${actor}、理由まで答えたのはいいな。納得したのはそこだぞ。`;
+  case 'melbon':return `${actor}は、${asker}が尋ねた${label}について、理由を示してくださいました。その答えは参考にしたいですね。`;
+  case 'milk':return `${asker}が聞いた${label}のこと、${actor}はわけも話してくれたよね。ぼく、そこは分かったよ。`;
+  case 'wanunu_iii':return `${asker}が聞いた${label}。${actor}はわけも話してくれたぞ。しんじるかは、べつに考えるぞ。`;
+  case 'joshua':return `${actor}は${asker}の質問に答えたね。${label}について、考えだけじゃなく理由も聞けたのはよかった。`;
+  case 'geode':return `${asker}が${label}を聞いたとき、${actor}は話をそらさなかったねえ。あの答えは覚えておくよ。`;
+  case 'albert':return `${asker}の問いは${label}だ。${actor}はそこに理由を返した。評価するのは、その一点だ。`;
+  case 'francois':return `${label}を聞いた${asker}と、それに理由を返した${actor}。こういうやりとりなら、あとで見返せるね。`;
+  case 'max':return `${asker}が聞いたのは${label}だったね。${actor}の答えは、何を判断材料にしたかまで分かったよ。`;
+  case 'cortes':return `${actor}は、${asker}から問われた${label}について説明しました。その回答は、立場への信用とは分けて評価します。`;
+  case 'zaemon':return `${asker}の問いは${label}であったな。${actor}は理由を述べた。その答え、余も聞き届けたぞ。`;
+  case 'yamato':return `${asker}が問うた${label}について、${actor}は根拠を述べた。拙者はその答えを覚えておこう。`;
+  case 'henry':return `${asker}が聞いた${label}……。${actor}が考えた理由まで話してくれたのは、僕、ありがたかったな。`;
+  case 'dominic':return `${label}だろ？ ${asker}が聞いたところに、${actor}はちゃんと理由を返した。そこは認めるぜ。`;
+  case 'pattino':return `${asker}が聞いた${label}、${actor}の答えは分かりやすかったな。何を見てそう思ったか、そこまで聞けたし。`;
+  case 'makimura':return `${asker}の${label}の問いには${actor}が理由を答えてる。意見が合うかどうかとは別に、そこは見ておきたい。`;
+  case 'rixis':return `${asker}の質問は${label}、${actor}はそれに根拠を返した。その二つを続けて読むと、言いたいことは分かる。`;
+  case 'naminami':return `${asker}が聞いた${label}について、${actor}は理由も話しましたね。ワタシは、あの説明を判断の材料にしたいです。`;
+  default:return `${actor}は${asker}が聞いた${label}について、理由を答えた。その答え方は参考にしたい。`;
+ }
+}
 function q84AssessmentText(p,d){
  const actor=morningName(p,d.actorId),target=morningName(p,d.subjectId),positive=d.direction==='affirm';
  const reason={
  opinionAgreement:`${target}への見方は、${CONVERSATION_FIRST_PERSON[p.characterId]||'僕'}も同じだ`,
  sharedSuspicion:`${target}は、${CONVERSATION_FIRST_PERSON[p.characterId]||'僕'}も${d.ownDirection==='deny'?'狼ではなさそうと見ている':'疑っている'}`,
  opposedTarget:`${target}への見方が、${CONVERSATION_FIRST_PERSON[p.characterId]||'僕'}とは違う`,
- groundedInference:'実際の発言を挙げて説明している',consistentOpinion:'前に話していた理由と、今の説明がつながっている',reasonedUpdate:'新しい理由を出して、考えを変えている',appropriateAnswer:'聞かれたことに、理由をつけて答えている',cautiousJudgement:'分からないところを、先に確かめようとしている',weakRepeatedDefense:'同じ人を何度も庇っているのに、理由がはっきりしない',publicRefutation:`${target}についての話が、今分かっていることと食い違う`
+ groundedInference:'実際の発言を挙げて説明している',consistentOpinion:'前に話していた理由と、今の説明がつながっている',reasonedUpdate:'新しい理由を出して、考えを変えている',appropriateAnswer:'公開質問への返答',cautiousJudgement:'分からないところを、先に確かめようとしている',weakRepeatedDefense:'同じ人を何度も庇っているのに、理由がはっきりしない',publicRefutation:`${target}についての話が、今分かっていることと食い違う`
  }[d.kind];if(!reason)return null;
  // Actor==subject has a separate existing grounding check; never invent independent agreement.
  if(d.actorId===d.subjectId){const r=q71SelfArgumentReason(p,d);return r?positive?`${actor}の説明は、${r}という点と合っている。`:`${actor}の説明には引っかかる。${r}。`:null;}
+ if(d.kind==='appropriateAnswer'){
+  const ground=q865AnswerGround(d,state.day,readPublicDiscussionLog().publicReplies,grayObservationRows(),discussionQuestionRequest,
+   id=>byId(id)?morningName(p,id):null);
+  return ground?q865AnswerVoice(p,ground):null;
+ }
  if(q84Young(p))return `${actor}の話、${positive?'いいと思う':'へんだと思う'}${p.characterId==='wanunu_iii'?'ぞ':'よ'}。${reason}。`;
  return `${actor}のこの意見は${positive?'納得できる':'引っかかる'}。${reason}。`;
 }
@@ -9467,6 +9516,7 @@ function q85Purpose(p,c){
    purpose='elicit';effect='obtainMorningReport';explicitTarget=id;
   }
  }
+ else if(a?.kind==='appropriateAnswer'){purpose='respond';effect='acknowledgePublicAnswer';}
  else if(c.variant==='changedBlack843'){purpose='respond';effect='reviseExecution';}
  else if(c.command==='defend'){purpose='protect';effect='reconsiderPressure';}
  else if(c.replyTo){purpose=c.command==='question'?'elicit':'respond';effect=c.command==='question'?'explainReason':'respondToStatement';}
@@ -9703,6 +9753,7 @@ discussionText=(p,c)=>{
  }
  // Current-view questions address the respondent; the answer's opinion is about topicForReason.targetId.
  if(c.variant==='positionAnswer'&&c.topicForReason?.targetId!=null)return q85Text(p,{...c,subjectId:c.topicForReason.targetId});
+ if((t?.details?.assessment)?.kind==='appropriateAnswer')return q84AssessmentText(p,t.details.assessment)||'';
  if(c.command==='trust'&&!c.replyTo){
   const name=morningName(p,c.subjectId),reason=q84Reason(p,c),young=q84Young(p);
   return `${name}は今日は${young?'のこして、もっと話を聞きたい':'残して、もう少し話を聞きたい'}${p.characterId==='wanunu_iii'?'ぞ。':'。'}${reason?reason.replace(/。$/,'')+'。':''}`;

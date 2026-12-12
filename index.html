@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.72</title>
+<title>個人用人狼アプリ v2.20.0-quality8.73</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.72">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.73">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -8057,6 +8057,22 @@ function q867ContestedBlack(observer,grounds,pub,day){
  return seen.some(({record:r})=>!r.black&&r.seerId!==b.seerId&&live(r.seerId)&&
    credibility(r.seerId)>=Math.max(50,credibility(b.seerId)-8)&&!seen.some(({record:q})=>q.seerId===r.seerId&&q.black));
 }
+// Rank live public details by when the village actually heard them, not by roster or event kind.
+function q873FreshGrayRows(rows,publicRows,day,omitted=new Set(),max=3){
+ const order=new Map([...publicRows.keys()].map((id,i)=>[id,i]));
+ const fresh=rows.flatMap(r=>{
+  if(!r||r.visibility!=='public'||!Number.isInteger(r.day)||r.day<Math.max(1,day-1)||r.day>day||
+    !['unexplainedChange','repeatedDeferral'].includes(r.kind)||omitted.has(r.actorId)||
+    !Array.isArray(r.sourceEventIds)||r.sourceEventIds.length<2)return [];
+  const src=r.sourceEventIds.map(id=>publicRows.get(id));
+  if(src.some(e=>!e||e.speakerId!==r.actorId||e.phase!=='day'||(e.visibility!=null&&e.visibility!=='public')||e.day>r.day)||
+    src.at(-1).day!==r.day)return [];
+  return [{r,last:order.get(r.sourceEventIds.at(-1))}];
+ }).sort((a,b)=>b.r.day-a.r.day||b.last-a.last);
+ const kept=[],seen=new Set(omitted);
+ for(const {r} of fresh){if(seen.has(r.actorId))continue;seen.add(r.actorId);kept.push(r);if(kept.length>=max)break;}
+ return kept;
+}
 const quality4PolicyCandidates=q4PolicyCandidates;
 q4PolicyCandidates=(observer,pub,board,decision,outlook,credit)=>{
  const s=q5Board(),rows=grayObservationRows(),known=grayKnownEventIds(observer),candidates=quality4PolicyCandidates(observer,pub,board,decision,outlook,credit),keep=buildPublicExecutionEvaluation(observer).keep;
@@ -8068,10 +8084,11 @@ q4PolicyCandidates=(observer,pub,board,decision,outlook,credit)=>{
    (r.record.visibility==null||r.record.visibility==='public')&&r.record.day<=state.day&&pub.roles.roles.seer[r.record.seerId]?.status!=='broken'&&!q5View(r.record.seerId,pub).contradictions.length&&reportCredit(r.record.seerId)>51).sort((a,b)=>reportCredit(b.record.seerId)-reportCredit(a.record.seerId));
  const events=grayCoreEvents(),material=rows.filter(r=>eligible(r.actorId)&&!byId(r.actorId).claimed&&(r.interpretation.direction==='deny'&&r.kind==='unexplainedChange'||r.kind==='repeatedDeferral')&&q827OpenGrayObservation(r,events,known,state));
  const addPerson=(id,kind,grounds,trust)=>{const c=candidates.find(c=>c.action==='gray');if(!c)return;const score=(hostile(observer)?pub.people.people[id]?.score:decision.people.people[id]?.score)??50,caught=kind==='black'?clamp((trust-40)/60,.25,.85):clamp((50-score)/50+.20,.2,.7),copy={...c,targets:[id],selection:'person',components:{...c.components,catchChance:caught,information:kind==='black'?.7:.6,risk:kind==='black'?1-caught:.42,personal:clamp((50-score)/50,-.5,.5)},publicGrounds:grounds,proposalKind:kind};if(kind==='black'&&!hostile(observer)&&q867ContestedBlack(observer,grounds,pub,state.day))copy.components.risk=Math.min(1,copy.components.risk+.30);copy.motive=q4PolicyMotive(observer,copy,{grayTargets:[id]},board);copy.components.strategy=copy.motive.bonus;copy.score=4*copy.components.catchChance+3*copy.components.information-4*copy.components.risk+2*copy.components.slack+2*copy.components.personal+copy.components.strategy+copy.components.counter;copy.public=q4PolicyDescriptor(copy,board);candidates.push(copy);};
- for(const r of strongBlack.filter((r,i,a)=>a.findIndex(x=>x.record.targetId===r.record.targetId)===i).slice(0,3)){const id=r.record.targetId,grounds=[{type:'reportedResult',visibility:'public',source:r.source}],behavior=material.find(x=>x.actorId===id);if(behavior)grounds.push(grayObservationEvidence(behavior));addPerson(id,'black',grounds,reportCredit(r.record.seerId));}
- // Several public observations may concern the same person. They should not occupy distinct candidate slots.
- const compared=new Set(strongBlack.map(r=>r.record.targetId));let graySlots=3;
- for(const r of material){if(compared.has(r.actorId))continue;compared.add(r.actorId);addPerson(r.actorId,'grayEvidence',[grayObservationEvidence(r)],60);if(--graySlots===0)break;}
+ const blackShortlist=strongBlack.filter((r,i,a)=>a.findIndex(x=>x.record.targetId===r.record.targetId)===i).slice(0,3);
+ const publicRows=material.length?readPublicDiscussionLog().publicReplies:new Map();
+ for(const r of blackShortlist){const id=r.record.targetId,grounds=[{type:'reportedResult',visibility:'public',source:r.source}],behavior=q873FreshGrayRows(material.filter(x=>x.actorId===id),publicRows,state.day,new Set(),1)[0];if(behavior)grounds.push(grayObservationEvidence(behavior));addPerson(id,'black',grounds,reportCredit(r.record.seerId));}
+ const compared=new Set(blackShortlist.map(r=>r.record.targetId));
+ for(const r of q873FreshGrayRows(material,publicRows,state.day,compared))addPerson(r.actorId,'grayEvidence',[grayObservationEvidence(r)],60);
  // Publicly inferred protection value, never the actual living knight list.
  const knightRequested=(state.publicRecords.fullCoRequests||[]).some(q=>q.role==='knight'&&q.day<=state.day&&Array.isArray(q.respondentIds));const hiddenKnight=(s.counts.knight||0)>0&&!knightRequested&&!s.players.some(p=>p.alive&&p.claimed==='knight'),valuable=s.players.some(p=>p.alive&&p.claimed==='seer')||s.confirmed.some(p=>byId(p.id)?.alive);
  for(const c of candidates){if(hiddenKnight&&valuable&&c.action==='mediumRoll'){const bonus=s.slots>=c.targets.length?.8:.2;c.components.personal+=bonus/2;c.protection={kind:'hiddenKnightPossible',boardId:s.id};c.publicGrounds=[q5Ref(s)];c.score+=bonus;c.public=q4PolicyDescriptor(c,board);}if(c.action==='seerCompare'&&candidates.some(x=>x.action==='broken')){c.components.information+=.2;c.score+=.6;}if(c.action==='gray'&&c.selection==='person'&&!c.publicGrounds){c.selection='pool';c.targets=pub.context.people.filter(p=>p.alive&&!p.claimed&&p.id!==observer.id&&eligible(p.id)).map(p=>p.id);c.public=q4PolicyDescriptor(c,board);}}

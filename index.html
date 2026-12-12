@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.55</title>
+<title>個人用人狼アプリ v2.20.0-quality8.56</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.55">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.56">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.55";
+const GAME_VERSION="2.20.0-quality8.56";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -9364,12 +9364,14 @@ function q844DivinationContext(context,targetId,day){
      Math.min(...b.map(x=>x.record.day))-Math.min(...a.map(x=>x.record.day)))[0]||null;
  return {rows,open,pair};
 }
+// A proposal asks someone else to add information, not the seer who is speaking.
+function q856ExternalSeers(facts,speakerId){return facts.open.filter(id=>id!==speakerId);}
 function q85DivinationCandidates(p,pub,base){
  if(!q85Role('seer').possible||!pub.context.people.some(x=>x.alive&&x.claimed==='seer'&&!pub.context.broken.has(x.id)))return [];
  const decision=buildSpeechDecisionInformation(p,pub),outlook=buildCharacterOutlook(p,pub,p.role==='wolf'),sources=q85CoEvidence('seer'),out=[];
  for(const target of pub.context.people.filter(x=>x.alive&&x.id!==p.id&&!x.claimed&&!pub.context.confirmed.has(x.id))){
-  const facts=q844DivinationContext(pub.context,target.id,state.day);
-  if(!facts.open.length)continue;
+  const facts=q844DivinationContext(pub.context,target.id,state.day),others=q856ExternalSeers(facts,p.id);
+  if(!others.length)continue;
   const rows=facts.rows,accepted=rows.filter(r=>decision.roles.roles.seer[r.record.seerId]?.status==='true');
   if(accepted.length)continue;
   const supported=rows.filter(r=>(decision.roles.roles.seer[r.record.seerId]?.score??50)>=58&&!pub.context.broken.has(r.record.seerId));
@@ -9377,9 +9379,9 @@ function q85DivinationCandidates(p,pub,base){
   if(supported.some(r=>!r.record.black)&&!conflict)continue;
   const suspicion=base.find(c=>c.subjectId===target.id&&c.command==='suspect'&&q84Evidence(c).length),reason=conflict?'compareResults':suspicion?'checkSuspicion':q85Role('fox').possible&&outlook.people[target.id]?.wolfView==='nonWolfLeaning'&&outlook.people[target.id]?.foxView==='possible'?'lookForFox':'clarifyView';
   if((state.discussion?.events||[]).some(e=>e.day===state.day&&e.topic?.variant==='divinationProposal85'&&e.subjectId===target.id))continue;
-  const availableCO=sources.filter(e=>facts.open.includes(e.source.snapshot.playerId)&&
+  const availableCO=sources.filter(e=>others.includes(e.source.snapshot.playerId)&&
    (e.source.snapshot.visibility==null||e.source.snapshot.visibility==='public')&&e.source.snapshot.day<=state.day);
-  const assignment=conflict&&facts.open.length===1&&facts.open[0]!==p.id&&availableCO.length?facts.open[0]:null;
+  const assignment=conflict&&others.length===1&&availableCO.length?others[0]:null;
   const evidence=conflict?[...facts.pair.map(r=>({type:'reportedResult',visibility:'public',source:r.source})),...availableCO.slice(-1)]:
     suspicion?[...copyPublicSpeechEvidence(suspicion.evidence),...availableCO.slice(-1)]:availableCO.slice(-1);
   if(conflict&&!availableCO.length)continue;
@@ -9442,7 +9444,19 @@ function q844DivinationText(p,c){
  const d=(c.topic||c.topicForReason)?.details;if(!d?.quotedSplit844)return '';
  const [black,white]=d.quotedSplit844.map(id=>morningName(p,id)),subject=morningName(p,c.subjectId);
  const who=d.openSeer844==null?null:morningName(p,d.openSeer844);
- const available=who??'まだ結果を出していない占いCOの人';
+ const available=who??'まだ結果を出していない別の占いCOの人';
+ const ownBlack=d.quotedSplit844[0]===p.id,ownWhite=d.quotedSplit844[1]===p.id;
+ if(ownBlack||ownWhite){
+  const self=ownBlack?black:white,opponent=ownBlack?white:black,own=ownBlack?'黒':'白',other=ownBlack?'白':'黒';
+  switch(p.characterId){
+   case 'kaede':return `……${self}が${subject}に出したのは${own}。でも${opponent}の${other}と割れてるね。${available}の結果も聞きたいな。`;
+   case 'momiji':return `${self}は${subject}に${own}を出した。${opponent}は${other}だって？ ${available}、今夜は${subject}を見てくれよ！`;
+   case 'melbon':return `${self}の${subject}への判定は${own}で、${opponent}は${other}でしたね。${available}にも占っていただけませんか？`;
+   case 'naminami':return `${self}は${subject}に${own}を出しましたけど、${opponent}は${other}ですね。${available}の話も聞いてみませんか？`;
+   case 'wanunu_iii':return `${self}は${subject}に${ownBlack?'くろ':'しろ'}って言った。${opponent}とはこたえがちがうぞ。${available}にも見てほしいぞ。`;
+   default:return `${subject}に${self}は${own}を出したけど、${opponent}は${other}だった。${available}にも占ってほしいな。`;
+  }
+ }
  switch(p.characterId){
   case 'kaede':return `${subject}は、${black}が黒で、${white}が白だよね。${available}の結果も聞いてから、考えたいな。`;
   case 'momiji':return `${black}は黒、${white}は白。なら${available}、今夜は${subject}を見てくれないか？`;

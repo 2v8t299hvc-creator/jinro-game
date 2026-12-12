@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.58</title>
+<title>個人用人狼アプリ v2.20.0-quality8.59</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.58">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.59">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.58";
+const GAME_VERSION="2.20.0-quality8.59";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -9125,6 +9125,42 @@ function q84Plan(p,c){
  if(c.command==='suspect'||c.command==='trust')return {...plan,purpose:c.command==='suspect'?'expressSuspicion':'expressTrust'};
  return {...plan,purpose:({question:'ask',answer:'answer',rebut:'challenge',defend:'defend',agree:'support',propose:'proposeAction',hold:'deferResponse'})[c.command]||'respond'};
 }
+// Voice only: name the part of today's public gray proposal that actually overlaps.
+function q859GrayAssent(p,c,flow,source,day,name){
+ if(c.command!=='agree'||!source||source.id!==c.replyTo||source.day!==day||source.phase!=='day'||
+    (source.visibility!=null&&source.visibility!=='public')||source.command!=='propose'||source.speakerId===p.id||
+    source.speakerId!==c.recipientId||!Array.isArray(c.evidence)||!c.evidence.some(e=>e.type==='discussionStatement'&&e.visibility==='public'&&e.eventId===source.id))return '';
+ const prior=q4PolicyOf(source);
+ if(!flow||!prior||flow.domain!=='execution'||prior.domain!=='execution'||flow.action!=='gray'||prior.action!=='gray'||flow.selection!==prior.selection)return '';
+ const specific=flow.selection==='person';
+ if(specific&&(![flow,prior].every(f=>f.proposalKind==='grayEvidence'&&f.targets?.length===1)||
+    flow.targets[0]!==prior.targets[0]||flow.targets[0]===p.id))return '';
+ if(!specific&&flow.selection!=='pool')return '';
+ const target=specific?name(flow.targets[0]):'';
+ if(specific&&!target)return '';
+ const lines={
+  joshua:specific?`僕も${target}の話はもう少し聞きたいかな。決めるのはそれからにしよう。`:'僕も、まずグレーの話を聞き比べたいな。いきなり一人に絞るのは早いと思う。',
+  geode:specific?`俺も${target}は候補に置くねえ。まだ決まりってわけじゃないが。`:'俺もグレーからでいいと思うねえ。ひと通り話を聞いてから、一人に絞ろうや。',
+  albert:specific?`${target}を候補に入れる。その点は同意する。`:'異論はない。まずグレーの発言を比べる。一人に絞るのはその後だ。',
+  momiji:specific?`俺も${target}を候補に挙げるぞ。本人にも聞いてみようぜ！`:'そうだな！　まずグレーの話を比べようぜ。気になったところから聞いてみよう。',
+  kaede:specific?`……僕も${target}はちょっと気になる。話を聞く前には決めたくないな。`:'……僕も、いきなり一人に決めたくはない。グレーの人の話から聞いてみたい。',
+  francois:specific?`${target}も候補に含めようか。私もそこは同じ意見だよ。`:'私もグレーから検討する案に賛成だよ。言い分を聞き比べる時間を取ろうか。',
+  melbon:specific?`${target}を候補に含める案には賛成です。まずご本人のお話をうかがいましょう。`:'グレーの方々の発言から検討することに賛成です。お一人ずつ伺いましょう。',
+  milk:specific?`${target}の話、ぼくも、もうちょっとききたい！ つるかはあとでかんがえようよ。`:'ぼくも、グレーの人から話をききたいな。まだ、だれにするかは決めなくていいよね？',
+  max:specific?`${target}も候補にはなると思うよ。残りの人と比べてから決めよう。`:'グレーを比べるのは妥当だね。誰か一人の話だけで決めることはない。',
+  cortes:specific?`${target}を候補に加えることに異存はございません。結論はご説明を伺った後に。`:'グレーの方々から検討を始めることに異存はございません。今は候補を絞る段階です。',
+  zaemon:specific?`儂も${target}の話は聞いておきたいのう。まだ吊ると決まったわけではないぞ。`:'儂もまずグレーからでよいと思うぞ。皆の話も聞かずに決めることはあるまい。',
+  yamato:specific?`${target}も候補に置こう。返答を聞いてから決める。`:'拙者も、まずグレーの発言を検討する案を支持する。聞くべきことを先に聞こう。',
+  henry:specific?`あの、${target}の話は僕も気になってた。決める前に質問してもいいかな……？`:'僕も、まずグレーの人の話を聞くのがいいと思う……。焦って一人に決めなくても。',
+  dominic:specific?`俺も${target}は候補だな！ でも本人抜きじゃ決められないぜ。`:'俺もグレーからでいいぜ！　誰から話を聞くか、今ここで考えよう。',
+  pattino:specific?`${target}のとこ、俺もちょっと引っかかった。まず本人に聞いてみない？`:'グレーから見てくってことなら、俺もありだと思う。まだ一人に絞んなくてよくない？',
+  makimura:specific?`俺も${target}を候補に置く。聞いておきたい話があるなら今のうちだ。`:'先にグレーの発言を比べる。俺もそれでいい。吊るのは聞き終えてからだ。',
+  rixis:specific?`${target}を候補にする点は一致してる。結論まで同じとはまだ言わない。`:'俺もグレーの発言を先に見る。そこから手がかりを一つずつ拾おう。',
+  wanunu_iii:specific?`ぼくも、${target}のはなしがききたいぞ。つるかは、きいてからだ！`:'ぼくも、まずグレーのはなしをきくぞ。ひとりにきめるのは、まだあとだ。',
+  naminami:specific?`${target}の話を聞くの、私も賛成です！ それからほかの候補とも比べましょう。`:'私もグレーの方から話を聞く案に賛成です！　どの発言が気になったか、教えてください。',
+ };
+ return lines[p.characterId]||lines.joshua;
+}
 const q84PreviousText=discussionText;
 discussionText=(p,c)=>{
  const plan=q84Plan(p,c);if(!plan)return '';
@@ -9139,7 +9175,11 @@ discussionText=(p,c)=>{
  }
 
  if(flow){
-  if(c.command==='agree')return q84PreviousText(p,c);
+  if(c.command==='agree'){
+   const note=flow.domain==='execution'&&flow.action==='gray'?q859GrayAssent(p,c,flow,readPublicDiscussionLog().publicReplies.get(c.replyTo),state.day,
+    id=>byId(id)?.alive?morningName(p,id):''):'';
+   return note||q84PreviousText(p,c);
+  }
   const compared=t?.details?.comparedPolicyIds;if(compared){const events=compared.map(q84Event);if(events.some(e=>!e)||classifyDiscussionRelation(events[0],events[1])!=='rebut')return '';const label=e=>{const f=q4PolicyOf(e);return f.selection==='person'?f.targets.map(id=>morningName(p,id)).join('・')+'を吊る案':({gray:'グレーから吊る案',mediumRoll:'霊媒を順に吊る案',catRun:'猫候補から吊る案',seerCompare:'占い候補から吊る案',broken:'破綻したCO者を吊る案'})[f.action]||'処刑案';};return `${morningName(p,events[0].speakerId)}は${label(events[0])}、${morningName(p,events[1].speakerId)}は${label(events[1])}を出している。${q4FlowSentence(p,flow)}`;}
   if(c.command==='question'||c.command==='answer'){
    if(q84Young(p)&&flow.domain==='guard'){

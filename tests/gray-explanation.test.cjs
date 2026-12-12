@@ -129,3 +129,23 @@ test('new gray suspicion or support needs a currently open public reason; disagr
  assert.equal(go(base,[before,reversal,later],[1,2]),true);
  assert.match(html,/if\(gray&&!q858LiveGraySpeech\(c,grayCoreEvents\(\),grayKnownEventIds\(p\),state\)\)return null/);
 });
+
+test('agreement clarifies only the common part of the current public gray proposal in 19 different voices',()=>{
+ const section=html.slice(html.indexOf('function q859GrayAssent('),html.indexOf('const q84PreviousText='));
+ const say=vm.runInNewContext(section+';q859GrayAssent',{q4PolicyOf:e=>e.flow});
+ const pool={domain:'execution',action:'gray',selection:'pool',targets:[8,9]};
+ const named={...pool,selection:'person',proposalKind:'grayEvidence',targets:[8]};
+ const source={id:'q',day:2,phase:'day',command:'propose',speakerId:4,visibility:'public',flow:pool};
+ const c={command:'agree',recipientId:4,replyTo:'q',evidence:[{eventId:'q',type:'discussionStatement',visibility:'public'}]};
+ const ids='joshua geode albert momiji kaede francois melbon milk max cortes zaemon yamato henry dominic pattino makimura rixis wanunu_iii naminami'.split(' ');
+ const lines=flow=>ids.map(characterId=>say({id:2,characterId},c,flow,{...source,flow},2,id=>({8:'ユキ',9:'ナギ'})[id]));
+ for(const x of [lines(pool),lines(named)]){assert.equal(new Set(x).size,19);for(const l of x)assert.doesNotMatch(l,/確定|人狼|妖狐|LW|ナギ/);}
+ for(const l of lines(pool)){assert.match(l,/グレー/);assert.doesNotMatch(l,/ユキ/);}
+ for(const l of lines(named))assert.match(l,/ユキ/);
+ for(const patch of [{visibility:'private'},{day:3},{day:1},{phase:'night'},{speakerId:3},{command:'suspect'},{flow:named}]){
+  assert.equal(say({id:2},c,pool,{...source,...patch},2,()=>{throw Error('no private identity lookup')}),'');
+ }
+ assert.equal(say({id:2},{...c,evidence:[]},pool,source,2,()=>''),'');
+ assert.equal(say({id:2},c,named,{...source,flow:{...named,targets:[9]}},2,()=>''),'');
+ assert.equal(say({id:2},c,{...named,proposalKind:'black'},{...source,flow:named},2,()=>''),'');
+});

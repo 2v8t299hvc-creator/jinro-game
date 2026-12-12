@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.59</title>
+<title>個人用人狼アプリ v2.20.0-quality8.60</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.59">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.60">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.59";
+const GAME_VERSION="2.20.0-quality8.60";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -9496,13 +9496,55 @@ function q830ScopeSeerQuestion(context,board,comparable){
  if(recent)return true;
  return !!comparable&&board?.deathIds?.length>=2;
 }
+// A split on yesterday's execution can give a quiet villager a concrete question.
+// Never select a result using actual roles, secret notes, or old/off-topic results.
+function q860MediumSplit(context,executions,day,selfId){
+ const yesterday=(executions||[]).filter(r=>r?.day===day-1&&(r.visibility==null||r.visibility==='public'));
+ if(day<2||yesterday.length!==1)return null;
+ const targetId=yesterday[0].playerId,people=context.people||[];
+ if(!people.some(x=>x.id===targetId&&!x.alive))return null;
+ const living=people.filter(x=>x.alive&&x.claimed==='medium'&&!context.broken.has(x.id));
+ if(living.length!==2||living.some(x=>x.id===selfId||context.confirmed.has(x.id)))return null;
+ const ids=new Set(living.map(x=>x.id));
+ const rows=context.mediumRows.filter(({record:r,source})=>r?.targetId===targetId&&r.day===day&&ids.has(r.mediumId)&&
+  typeof r.black==='boolean'&&(r.visibility==null||r.visibility==='public')&&
+  source?.collection==='mediumResults'&&(source.visibility==null||source.visibility==='public')&&
+  (source.snapshot?.visibility==null||source.snapshot.visibility==='public')&&
+  ['mediumId','targetId','black','day'].every(k=>source.snapshot?.[k]===r[k]));
+ if(rows.length!==2||rows[0].record.mediumId===rows[1].record.mediumId||rows[0].record.black===rows[1].record.black)return null;
+ return [rows.find(x=>x.record.black),rows.find(x=>!x.record.black)];
+}
+function q860MediumQuestionText(p,c){
+ const detail=c.topicForReason?.details,split=detail?.mediumSplit860;
+ if(!split||c.variant!=='positionQuestion'||detail.requestedRole85!=='medium')return '';
+ const [black,white]=split.mediumIds.map(id=>morningName(p,id)),subject=morningName(p,split.targetId),to=morningName(p,c.recipientId);
+ switch(p.characterId){
+  case 'kaede':return `……${subject}の霊媒結果、${black}が黒で${white}が白だよね。${to}はどっちの話が腑に落ちた？`;
+  case 'momiji':return `${subject}に${black}は黒、${white}は白か。${to}、どっちを信じる？ 理由も聞かせてくれよ！`;
+  case 'melbon':return `${subject}の霊媒結果は、${black}が黒、${white}が白でしたね。${to}はどちらの話を、なぜ重く見ますか？`;
+  case 'cortes':return `${subject}を${black}は黒、${white}は白と申しました。${to}はどちらに筋が通っているとお考えでしょうか。`;
+  case 'max':return `${subject}が黒だと${black}、白だと${white}が言ってる。${to}、どちらの話なら他の結果とつながると思う？`;
+  case 'wanunu_iii':return `${subject}は、${black}がくろ、${white}がしろだって。${to}はどっちのはなしをしんじる？ どうしてだ？`;
+  case 'milk':return `${subject}のこと、${black}はくろ、${white}はしろって言ってたよね。${to}はどっちだとおもう？`;
+  case 'pattino':return `${subject}の結果、${black}が黒で${white}が白だったじゃん？ ${to}はどっちの話なら納得できる？`;
+  default:return `${subject}に${black}は黒、${white}は白を出したね。${to}はどちらを信用する？ その理由も聞きたい。`;
+ }
+}
 const q85Candidates=discussionCandidates;
 discussionCandidates=p=>{
  const pub=buildSpeechPublicInformation();let list=q85Candidates(p).filter(c=>!!q85Purpose(p,c));
- if(q85Role('seer').possible&&list.some(c=>c.variant==='positionQuestion')){
+ if(list.some(c=>c.variant==='positionQuestion')){
  const board=q5Board(),night=board.deathIds.length>=2?q83CompareNight(p,board,pub):null;
  const comparable=night&&['allSameCorpse','allDifferentCorpses'].includes(night.pattern);
- if(q830ScopeSeerQuestion(pub.context,board,!!comparable))list=list.map(c=>{
+ const medium=q85Role('medium').possible&&!state.discussion.events.some(e=>e.day===state.day&&e.phase==='day'&&(e.visibility==null||e.visibility==='public')&&e.topicForReason?.details?.mediumSplit860)
+   ?q860MediumSplit(pub.context,state.publicRecords.executions,state.day,p.id):null;
+ if(medium)list=list.map(c=>{
+  if(c.variant!=='positionQuestion')return c;
+  const evidence=[...c.evidence,...medium.map(x=>({type:'reportedResult',visibility:'public',source:x.source}))];
+  const details={requestedRole85:'medium',evidence,mediumSplit860:{targetId:medium[0].record.targetId,mediumIds:medium.map(x=>x.record.mediumId)}};
+  return q85NewCandidate(p,{...c,evidence,topicForReason:{kind:'information',variant:'roleQuestion85',targetId:c.subjectId,details}});
+ }).filter(Boolean);
+ else if(q85Role('seer').possible&&q830ScopeSeerQuestion(pub.context,board,!!comparable))list=list.map(c=>{
   if(c.variant!=='positionQuestion')return c;
   const evidence=[...c.evidence],details={requestedRole85:'seer',evidence};
   if(comparable){details.nightCase85=night.pattern;details.boardId85=board.id;evidence.push(q5Ref(board),...night.reports.map(r=>({type:'reportedResult',visibility:'public',source:r.source})));}
@@ -9511,8 +9553,10 @@ discussionCandidates=p=>{
  }
  for(const q of state.discussion.questions.filter(q=>q.status==='open'&&q.recipientId===p.id)){
   const question=q84Event(q.eventId),requested=question?.topicForReason?.details?.requestedRole85;if(!requested)continue;
-  list=list.filter(c=>c.replyTo!==question.id||c.variant!=='positionAnswer'||c.topicForReason?.details?.role===requested);
-  const roleTopic=buildMorningSpeechCandidates(p).find(t=>['roleTruth','roleFalse'].includes(t.variant)&&t.details?.role===requested);
+  const pair=question.topicForReason.details.mediumSplit860?.mediumIds;
+  const withinTopic=t=>t?.details?.role===requested&&(!pair||pair.includes(t.targetId));
+  list=list.filter(c=>c.replyTo!==question.id||c.variant!=='positionAnswer'||withinTopic(c.topicForReason));
+  const roleTopic=buildMorningSpeechCandidates(p).find(t=>['roleTruth','roleFalse'].includes(t.variant)&&withinTopic(t));
   if(roleTopic&&!list.some(c=>c.replyTo===question.id&&c.command==='answer')){
    const c=q85NewCandidate(p,{command:'answer',variant:'positionAnswer',subjectId:question.subjectId,recipientId:question.speakerId,replyTo:question.id,topicForReason:roleTopic,evidence:[...(roleTopic.details.evidence||[]),discussionRef(question)],weight:2.4});if(c)list.push(c);
   }
@@ -9567,6 +9611,7 @@ discussionText=(p,c)=>{
  if(c.variant==='changedBlack843')return q843RetractionText(p,c);
  if(c.variant==='absentRoleClaim85')return `${morningName(p,c.subjectId)}の${roleName(t.details.role)}COは、配役と合わない。今回は${roleName(t.details.role)}がいないから${q84Young(p)?'だよ':'だ'}。`;
  if(t?.variant==='divinationProposal85')return q85DivinationText(p,c);
+ if(c.variant==='positionQuestion'&&t?.details?.requestedRole85==='medium')return q860MediumQuestionText(p,c);
  if(c.variant==='positionQuestion'&&t?.details?.requestedRole85==='seer'){
   const night=t.details.nightCase85,lead=night==='allSameCorpse'?'占いの人たちはみんな、同じ死んだ人に白を出してるね。':night==='allDifferentCorpses'?'みんな死んだ人に白を出してるけど、占った相手は分かれてるね。':'';
   const to=morningName(p,c.recipientId),questions={joshua:`${to}、占いの人は誰を信じてる？`,geode:`${to}、占いの連中、誰が本物だと踏んでるんだい？`,albert:`${to}、占いCOの誰を真と見る？`,momiji:`${to}、占いの誰が本物だと思う？聞かせてくれ！`,kaede:`${to}、占いの人は、誰を信じてる？`,francois:`${to}、どの占い師を本物と見ているのかな？`,melbon:`${to}、占い師のどなたを信用していらっしゃいますか？`,milk:`${to}、うらないの人、だれがほんものだと思う？`,max:`${to}、君はどの占い師を信用しているんだ？`,cortes:`${to}、占い師のどなたを本物とお考えでしょうか。`,zaemon:`${to}、占いの誰を本物と見ておる？申してみよ。`,yamato:`${to}、どの占い師を信用している？聞かせてくれ。`,henry:`${to}、誰が本物の占い師だと思う……？`,dominic:`${to}、どの占い師を信じてる？聞かせてくれよ！`,pattino:`${to}、占いって誰が本物っぽい感じ？`,makimura:`${to}、どの占い師を頼りにしてる？`,rixis:`${to}、占い師の誰を真と見ている？`,wanunu_iii:`${to}、うらないの人、だれがほんものだとおもう？`,naminami:`${to}、どの占い師を本物だと思いますか？`};

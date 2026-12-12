@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.80</title>
+<title>個人用人狼アプリ v2.20.0-quality8.81</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.80">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.81">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -10289,9 +10289,44 @@ function q841SeerAgreement(p,c,fallback){
   default:return fallback;
  }
 }
+// Answer the specific open question in character, without inventing an opinion or evidence.
+function q881OpenHold(p,c,q,displayName){
+ if(c?.command!=='hold'||c.variant!=='positionHold'||!q||q.id!==c.replyTo||
+   q.command!=='question'||q.variant!=='positionQuestion'||q.phase!=='day'||
+   (q.visibility!=null&&q.visibility!=='public')||q.recipientId!==p.id||
+   q.speakerId===p.id||q.speakerId!==c.recipientId||q.subjectId!==c.subjectId||
+   q.topicForReason?.details?.requestedRole85||q.topic?.details?.requestedRole85)return '';
+ const to=displayName(q.speakerId);if(!to)return '';
+ const lines={
+  joshua:'今いちばん気になる人か。まだ一人には絞れてないよ。みんなの理由を聞いてから考えたいな。',
+  geode:'今かい？ まだ誰か一人ってわけにはいかないねえ。おじさんは、もう少し話を聞いていたいよ。',
+  albert:'今の段階で名前を挙げるつもりはない。誰が何を理由に疑うのか、もう少し見たい。',
+  momiji:'うーん、今は名前が出てこないな！ もうちょいみんなの考え聞かせてくれよ。',
+  kaede:'……まだ、誰って言えるほどじゃないかな。僕も、もう少し聞いていたい。',
+  francois:'まだ当てずっぽうで名を挙げたくはないね。何を見て怪しいと思ったのか、もう少し聞こうか。',
+  melbon:'今は特に気になる方のお名前を挙げられません。皆さんがどうお考えか、もう少し伺いたいです。',
+  milk:'いまは、だれってきめられないよ。ぼく、みんなのはなしをもうすこし聞きたいな！',
+  max:'今？ 名前だけならいくらでも出せるけど、理由も言えなきゃ意味ないだろ。',
+  cortes:'今はお一人を挙げるだけの理由がございません。もう少し皆さまのお話を伺ってもよろしいですか。',
+  zaemon:'今はまだ名を挙げぬ。誰が何に引っかかったのか、儂にも聞かせてくれぬか。',
+  yamato:'拙者はまだ誰にも絞っておらぬ。名を挙げるなら、理由も添えたい。',
+  henry:'あの、まだ名前までは言えないかな……。決めつけたくないから、もうちょっと聞いててもいい？',
+  dominic:'まだ誰ってほどじゃねえな。勘で指さすより、そいつを見てるヤツの話を聞きたいぜ。',
+  pattino:'今んとこ、誰か一人って感じじゃないかな。みんなの気になったとこ、もうちょい知りたい。',
+  makimura:'俺はまだ一人には絞らない。誰を見てるかだけじゃなく、理由を聞いてから決めたい。',
+  rixis:'まだ名前は出さない。どの発言が気になったのか、そこを聞いてから整理したい。',
+  wanunu_iii:'まだだれかひとりは、きめられないぞ。ぼくはみんなのはなしを、もうちょっときくぞ。',
+  naminami:'ワタシはまだお一人に絞れていません！ 皆さんがどんなところを気にしているか、もう少し聞きたいです！'
+ };
+ return lines[p.characterId]?to+'、'+lines[p.characterId]:'';
+}
 const q837PreviousText=discussionText;
 discussionText=(p,c)=>{
  const base=q837SeerProposalText(p,c,q837PreviousText(p,c));
+ if(base&&c.variant==='positionHold'){
+  const text=q881OpenHold(p,c,q84Event(c.replyTo),id=>morningName(p,id));
+  if(text)return isAffinityVillage()?affinityTone(p,c,naturalConversationText(text)):naturalConversationText(text);
+ }
  return q841SeerAgreement(p,c,base);
 };
 

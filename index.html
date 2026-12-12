@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.67</title>
+<title>個人用人狼アプリ v2.20.0-quality8.68</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.67">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.68">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9900,7 +9900,22 @@ function q841SeerAgreement(p,c,fallback){
   case 'momiji':return `そこだよな！ ${t}に黒を出したのは${b}、白は${w}だ。二人に理由を聞こうぜ！`;
   case 'melbon':return `${t}に黒を出したのは${b}、白を出したのは${w}ですね。お二人の見方を順にうかがいましょう。`;
   case 'wanunu_iii':return `${t}に、${b}はくろ、${w}はしろっていったぞ。ふたりとも、りゆうをきかせてくれ！`;
-  default:return fallback+`${t}には${b}が黒、${w}が白を出している。まず、その違いを聞きたい。`;
+  case 'milk':return `${t}は、${b}がくろで、${w}がしろなんだよね。ぼく、まだどっちかに決めたくないな。`;
+  case 'joshua':return `${t}に${b}が黒、${w}が白だね。二人がそれぞれ、どの発言を見て${t}を占ったのかから聞きたいな。`;
+  case 'geode':return `${t}に${b}は黒、${w}は白かい。急ぐと見落とすよ。昨日までの話も、ゆっくり読み返してみようかね。`;
+  case 'albert':return `${t}の判定は${b}が黒、${w}が白。まず二人が占い先を選んだ理由を聞く。処刑の話はそのあとだ。`;
+  case 'francois':return `${t}のところで、${b}の黒と${w}の白がぶつかってるね。どちらの話なら、昨日の発言からつながるかな。`;
+  case 'max':return `${t}は${b}から黒、${w}から白。二人の結果だけじゃまだ比べられないよね。これまでの占い先も並べてみようか。`;
+  case 'cortes':return `${t}さんには${b}が黒、${w}が白を出しました。判定と、それぞれの方が${t}さんを選んだ経緯を分けて見ましょう。`;
+  case 'zaemon':return `${t}に${b}は黒、${w}は白を出したのだな。片方の言だけで決める気はない。余は両者の話を聞こう。`;
+  case 'yamato':return `${t}に${b}は黒、${w}は白と申したか。拙者は、今までの話と筋が通っておるかを見たい。`;
+  case 'henry':return `${t}は${b}が黒で、${w}が白……か。僕は、判定を出された${t}自身の話も聞いておきたいな。`;
+  case 'dominic':return `${t}に${b}が黒、${w}が白。声のでかいほうが正しいって話じゃねえぞ。先に、なんでそこを見たか聞こうぜ。`;
+  case 'pattino':return `${t}に${b}は黒、${w}は白だよな。結果はいったん横に置いてさ、${t}の発言から読み直してみない？`;
+  case 'makimura':return `${t}に${b}が黒で${w}が白。今は結論を急がず、二人ともそれまで誰を気にしてたか見たい。`;
+  case 'rixis':return `${t}には${b}が黒、${w}が白。判定が逆なのは分かった。俺は二人の言葉と投票を照らしてから決める。`;
+  case 'naminami':return `${t}さんには${b}が黒、${w}が白を出しましたね。ワタシは、まだお話を聞けていない人の見方も知りたいです。`;
+  default:return fallback;
  }
 }
 const q837PreviousText=discussionText;

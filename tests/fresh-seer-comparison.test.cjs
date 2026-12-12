@@ -24,6 +24,18 @@ test('four in-character replies agree with the exact published disagreement with
  for(const line of lines){assert.match(line,/村人名/);assert.match(line,/占い甲.*(?:黒|くろ).*占い乙.*(?:白|しろ)|(?:黒|くろ).*占い甲.*(?:白|しろ).*占い乙/);assert.doesNotMatch(line,/本物|人狼だ|確定/);}
  assert.match(lines[0],/^…….*まだ早い/);assert.match(lines[1],/聞こうぜ/);assert.match(lines[2],/うかがいましょう/);assert.match(lines[3],/きかせてくれ/);
 });
+test('all nineteen have a single character-specific reply and a distinct next lead, without declaring either claimant true',()=>{
+ const c=qa(),cast=['kaede','momiji','melbon','milk','wanunu_iii','joshua','geode','albert','francois','max','cortes','zaemon','yamato','henry','dominic','pattino','makimura','rixis','naminami'];
+ const reply=id=>c.answer({characterId:id,id:4});
+ assert.equal(new Set(cast.map(reply)).size,19);
+ for(const id of cast){
+  const line=reply(id);
+  assert.match(line,/村人名/);assert.match(line,/占い甲.*(?:黒|くろ).*占い乙.*(?:白|しろ)|(?:黒|くろ).*占い甲.*(?:白|しろ).*占い乙/);
+  assert.doesNotMatch(line,/^賛成。|本物|人狼だ|確定|まず、その違いを聞きたい/);
+ }
+ assert.match(reply('henry'),/自身の話/);assert.match(reply('rixis'),/言葉と投票/);assert.match(reply('joshua'),/どの発言/);
+ assert.equal(reply('future-character'),'賛成。');
+});
 test('reply falls back for off-topic, private, self, unbound, broken or stale information',()=>{
  for(const change of [
   x=>x.logs.clear(), x=>x.source.day=1, x=>x.source.speakerId=4, x=>x.source.command='organize',

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.84</title>
+<title>個人用人狼アプリ v2.20.0-quality8.85</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.84">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.85">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -10086,8 +10086,8 @@ discussionCandidates=p=>{
  }
  list.push(...q85DivinationCandidates(p,pub,list));
  const eligible=list.filter(c=>!!q85Purpose(p,c)&&q871CurrentQuestionAllowed(p,c));
- const heard=eligible.some(q875StandaloneTrust)?readPublicDiscussionLog().publicReplies:null;
- return eligible.filter(c=>!heard||q875TrustAllowed(p,c,heard)).map(c=>({...c,publicPurpose85:q85Purpose(p,c)}));
+ const heard=eligible.some(c=>q875StandaloneTrust(c)||q885UnpromptedGut(p,c))?readPublicDiscussionLog().publicReplies:null;
+ return eligible.filter(c=>!heard||q875TrustAllowed(p,c,heard)&&q885GutAllowed(p,c,heard)).map(c=>({...c,publicPurpose85:q85Purpose(p,c)}));
 };
 function q844DivinationText(p,c){
  const d=(c.topic||c.topicForReason)?.details;if(!d?.quotedSplit844)return '';
@@ -10254,9 +10254,34 @@ function q875TrustAllowed(p,c,heard){
   return view.issue==='wolf'&&view.direction==='affirm';
  });
 }
+// Do not spend a speaking turn re-announcing an unchanged hunch.
+function q885UnpromptedGut(p,c){
+ return c?.command==='suspect'&&c.replyTo==null&&Number.isInteger(c.subjectId)&&q883GutOnly(p,c,c.topic||c.topicForReason);
+}
+function q885GutRepeat(p,c,heard,day,position){
+ if(!q885UnpromptedGut(p,c)||!heard)return false;
+ const rows=[...heard.values()];
+ for(let i=rows.length-1;i>=0;i--){
+  const e=rows[i],topic=e.topic||e.topicForReason;
+  if(!Number.isInteger(e.day)||e.day<Math.max(1,day-1)||e.day>day||e.phase!=='day'||e.speakerId!==p.id||
+    (e.visibility!=null&&e.visibility!=='public'))continue;
+  const id=e.variant==='positionAnswer'?topic?.targetId:e.subjectId;
+  if(id!==c.subjectId)continue;
+  if(['trust','answer','defend','rebut'].includes(e.command)){
+   const v=position(e);
+   if(v.issue==='wolf'&&v.direction==='deny')return false;
+  }
+  if(q885UnpromptedGut(p,e)||e.variant==='positionAnswer'&&q883GutOnly(p,e,topic))return true;
+ }
+ return false;
+}
+function q885GutAllowed(p,c,heard){
+ if(!q885UnpromptedGut(p,c))return true;
+ return !q885GutRepeat(p,c,heard??readPublicDiscussionLog().publicReplies,state.day,discussionProposition);
+}
 const q85Commit=commitDiscussionSpeech;
 commitDiscussionSpeech=(p,c)=>{
- const intent=q85Purpose(p,c);if(!intent||!q871CurrentQuestionAllowed(p,c)||!discussionText(p,c).trim()||!q875TrustAllowed(p,c))return null;
+ const intent=q85Purpose(p,c);if(!intent||!q871CurrentQuestionAllowed(p,c)||!discussionText(p,c).trim()||(!q875TrustAllowed(p,c)||!q885GutAllowed(p,c)))return null;
  const event=q85Commit(p,c);if(!event)return null;
  event.publicPurpose85=intent;
  if(isStrategicDiscussionVillage()&&['wolf','madman','fox'].includes(p.role)){

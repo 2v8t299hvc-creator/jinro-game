@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.73</title>
+<title>個人用人狼アプリ v2.20.0-quality8.74</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.73">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.74">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9957,6 +9957,30 @@ function q85DivinationText(p,c){
  const proposals={joshua:`${name}を占ってほしいな。`,geode:`${name}を占ってみないかい？`,albert:`${name}の占いを提案する。`,momiji:`${name}を占ってくれよ！`,kaede:`${name}を占ってもらえたらと思う。`,francois:`${name}を占っていただけないかな。`,melbon:`${name}の占いをお願いしたいですね。`,milk:`${name}をうらなってほしいな！`,max:`${name}を占ってみるべきじゃないか。`,cortes:`${name}の占いをお願いしたく存じます。`,zaemon:`${name}を占ってはどうじゃ。`,yamato:`${name}を占う案を出そう。`,henry:`${name}を占ってもらってもいいかな。`,dominic:`${name}を占ってほしいぜ！`,pattino:`${name}、占ってみたらどう？`,makimura:`${name}を占ってみないか。`,rixis:`${name}を占って確かめたい。`,wanunu_iii:`${name}を、うらなってほしいぞ。`,naminami:`${name}を占ってみませんか？`};
  return (proposals[p.characterId]||proposals.joshua)+why+(p.characterId==='wanunu_iii'?'ぞ。':young?'んだ。':'。');
 }
+// This is a tactical hold, not a role color. Keep the public reason separate.
+function q874TrustVoice(id,name){
+ switch(id){
+  case 'kaede':return `……あの、${name}は今日は残したいな。もう少し本人の話を聞いてから考えたい。`;
+  case 'momiji':return `${name}は今日は外そうぜ！ まだ聞きたい話があるんだ。`;
+  case 'melbon':return `${name}は本日の処刑候補から外し、お話をもう少し伺いたいです。`;
+  case 'milk':return `ぼく、${name}のはなし、もうちょっと聞きたい！ 今日はのこしてほしいな。`;
+  case 'wanunu_iii':return `${name}は今日つらないで、もう少しはなしをきくぞ。ぼくはそうしたいぞ。`;
+  case 'geode':return `${name}の話は、まだ聞き足りないねえ。今日は残してみないかい？`;
+  case 'albert':return `${name}は本日の候補から外したい。本人の発言をもう少し見たい。`;
+  case 'francois':return `${name}は今日いったん残して、次に何を話すか聞かせてもらおうよ。`;
+  case 'max':return `僕は${name}に今日の票は入れたくないな。もう少し話を聞いて考えたい。`;
+  case 'cortes':return `${name}を本日すぐ処刑する必要は感じません。先に、ご本人の考えを伺いましょう。`;
+  case 'zaemon':return `${name}の処刑は今日は見送ろうぞ。儂はまだ、そなたの話を聞いておきたい。`;
+  case 'yamato':return `${name}はこの場に残そう。拙者は、もう少し言葉を聞いてから決めたい。`;
+  case 'henry':return `僕、${name}は今日は残してほしいな。まだ言ってないことがあるなら、聞きたいんだ。`;
+  case 'dominic':return `${name}を今日吊るのは早いぜ。もう一声、そいつの話を聞こうじゃねえか。`;
+  case 'pattino':return `${name}は今日の吊りから外さない？ 俺、もうちょい話を聞きたいな。`;
+  case 'makimura':return `俺なら${name}は今日は外す。本人が次に何を言うかを見てから決めたい。`;
+  case 'rixis':return `${name}は今日は残そう。あとで発言を追えるように、本人の見方を聞いておきたい。`;
+  case 'naminami':return `${name}は今日残しませんか？ ワタシ、もっとお話を聞いてみたいです！`;
+  default:return `僕は${name}を今日は残したい。もう少し話を聞かせてほしいな。`;
+ }
+}
 const q85Text=discussionText;
 discussionText=(p,c)=>{
  const purpose=q85Purpose(p,c);if(!purpose)return '';
@@ -9983,8 +10007,8 @@ discussionText=(p,c)=>{
  if(c.variant==='positionAnswer'&&c.topicForReason?.targetId!=null)return q85Text(p,{...c,subjectId:c.topicForReason.targetId});
  if((t?.details?.assessment)?.kind==='appropriateAnswer')return q84AssessmentText(p,t.details.assessment)||'';
  if(c.command==='trust'&&!c.replyTo){
-  const name=morningName(p,c.subjectId),reason=q84Reason(p,c),young=q84Young(p);
-  return `${name}は今日は${young?'のこして、もっと話を聞きたい':'残して、もう少し話を聞きたい'}${p.characterId==='wanunu_iii'?'ぞ。':'。'}${reason?reason.replace(/。$/,'')+'。':''}`;
+  const name=morningName(p,c.subjectId),reason=q84Reason(p,c);
+  return q874TrustVoice(p.characterId,name)+(reason?reason.replace(/。$/,'')+'。':'');
  }
  return q85Text(p,c);
 };

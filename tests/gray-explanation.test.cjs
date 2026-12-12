@@ -73,3 +73,43 @@ test('the same verified concern has character-specific phrasing and never turns 
   assert.doesNotMatch(reason({id:5,characterId:'kaede'},hidden,id=>id===2?'候補':id===3?(()=>{throw Error('private names mentioned')})():'')||'',/相手への/);
  }
 });
+
+const reviewSection=html.slice(html.indexOf('function q857GrayGroundAllowed('),html.indexOf('function q843PublicRetractionProof('));
+function ground(row){return {type:'publicBehaviorObservation',visibility:'public',snapshot:row};}
+function grayFlow(rows=[row]){return {domain:'execution',action:'gray',selection:'person',targets:[2],proposalKind:'grayEvidence',publicGrounds:rows.map(ground)}}
+function verdict(events,flow=grayFlow(),{command='agree',hostile=false,known=events.map(e=>e.id)}={}){
+ const check=vm.runInNewContext(reviewSection+';q812EndorsementAllowed',{
+  q4PolicyOf:e=>e.flow,hostile:p=>p.hostile,state:{day:3},grayCoreEvents:()=>events,grayKnownEventIds:()=>new Set(known),
+  buildPublicExecutionEvaluation:()=>({keep:null}),q812ExecutionFlowAllowed:()=>true,
+  q827OpenGrayObservation:open,
+ });
+ return check({hostile},{command,flow});
+}
+test('village endorsements are blocked only when their known public gray grounds have actually expired',()=>{
+ const events=[before,reversal,later];const snapshot=JSON.stringify(events);
+ assert.equal(verdict(events),false);
+ assert.equal(verdict([before,reversal]),true);
+ assert.equal(verdict(events,undefined,{known:[1,2]}),true);
+ assert.equal(verdict([before,reversal,{...later,visibility:'private'}]),true);
+ assert.equal(verdict(events,undefined,{command:'question'}),true);
+ assert.equal(verdict(events,undefined,{command:'rebut'}),true);
+ assert.equal(verdict(events,undefined,{hostile:true}),true);
+ assert.equal(JSON.stringify(events),snapshot);
+});
+test('not every independent gray ground disappears when one concern is answered',()=>{
+ const events=[before,reversal,a,ha,b,hb,later];
+ const holds={kind:'repeatedDeferral',actorId:2,sourceEventIds:[12,14]};
+ assert.equal(verdict(events,grayFlow([row,holds])),true);
+ assert.equal(verdict([...events,answer(18,b)],grayFlow([row,holds])),false);
+ assert.equal(verdict([...events,answer(18,b,{day:4})],grayFlow([row,holds])),true);
+});
+test('all 19 gray proposal voices differ for both reasons and either way ask before judging',()=>{
+ const section=html.slice(html.indexOf('function q89ExecutionReason('),html.indexOf('const q8PreviousFlow='));
+ const call=vm.runInNewContext(section+';q89ExecutionReason',{byId:id=>({2:'候補',3:'相手'})[id]});
+ const ids='joshua geode albert momiji kaede francois melbon milk max cortes zaemon yamato henry dominic pattino makimura rixis wanunu_iii naminami'.split(' ');
+ for(const r of [row,{...row,kind:'repeatedDeferral',targetId:null}]){
+  const lines=ids.map(characterId=>call({id:9,characterId},grayFlow([r]),id=>({2:'候補',3:'相手'})[id]));
+  assert.equal(new Set(lines).size,19);
+  for(const line of lines){assert.match(line,/候補/);assert.doesNotMatch(line,/確定|人狼|妖狐|LW/);}
+ }
+});

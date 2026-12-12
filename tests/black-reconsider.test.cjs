@@ -12,7 +12,7 @@ function scene(){
  const vmContext={state,solvePublicTruth(){const records=vmContext.state.publicRecords;
   const broken=new Map();if(brokenReason&&records.seerResults.some(r=>r.seerId===1&&r.targetId===4&&r.black===true))broken.set(1,['public contradiction']);
   return {broken,confirmed:new Map(whiteTrusted?[[2,'seer']]:[])};
- },publiclyKnownRoleFor:(id,m)=>m.get(id),q4PolicyOf:e=>e.flow,hostile:p=>p.hostile,buildPublicExecutionEvaluation:()=>({keep:{active:false}})};
+ },publiclyKnownRoleFor:(id,m)=>m.get(id),q4PolicyOf:e=>e.flow,hostile:p=>p.hostile,grayCoreEvents:()=>[],grayKnownEventIds:()=>new Set(),buildPublicExecutionEvaluation:()=>({keep:{active:false}})};
  const run=vm.runInNewContext(parts+';({allow:q812EndorsementAllowed,facts:q842FreshBlackFacts})',vmContext);
  return {state,prove(){whiteTrusted=true},break(){brokenReason=true},ok:(command='agree',given=flow,hostile=false)=>run.allow({hostile},{command,flow:given}),facts:run.facts};
 }

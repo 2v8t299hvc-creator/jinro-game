@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.56</title>
+<title>個人用人狼アプリ v2.20.0-quality8.57</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.56">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.57">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.56";
+const GAME_VERSION="2.20.0-quality8.57";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -8386,6 +8386,21 @@ function q89ExecutionReason(observer,f,name){
   const subject=Number.isInteger(row.targetId)&&row.targetId!==target&&byId(row.targetId)?name(row.targetId):'';
   const change=row.kind==='unexplainedChange',about=subject?subject+'への':'前の',who=name(target);
   switch(observer.characterId){
+   case 'joshua':return `${who}、${change?about+'話、何か見落としてた？':'保留にしてた質問、今なら答えられそう？'} 僕は、吊るかはそれから考えたいな。`;
+   case 'geode':return `なあ、${who}。${change?about+'見方が変わったとこ、話しちゃくれないかい。':'保留した質問、どっちからでも聞かせてくれないかい。'} そこが気になってねえ。`;
+   case 'albert':return `${who}を候補に置く。${change?about+'意見が逆になった経緯を確認したい。':'別々の質問への保留が続いている。'} 結論はその後だ。`;
+   case 'francois':return `${who}の話をもう一度聞きたいね。${change?about+'意見を変えたきっかけが分からない。':'保留のままの質問がいくつかあったね。'} 決める前に聞いても遅くないだろう。`;
+   case 'milk':return `${who}、ちょっときいてもいい？ ${change?about+'きもち、どうしてかわったの？':'まだこたえてないしつもん、きいてもいい？'} ぼくはそれからかんがえるよ。`;
+   case 'max':return `${who}は候補に入れよう。${change?about+'意見を変えるのはいい。けど、理由は聞いておきたい。':'一つならまだしも、別の質問も保留だったよね。'} 今どう見てるんだ？`;
+   case 'cortes':return `${who}に一点、確かめたく存じます。${change?about+'見方を改めた経緯をお聞かせください。':'保留となった複数の問いに、お答えいただけますか。'} 処刑の判断はその後です。`;
+   case 'zaemon':return `儂は${who}の話を聞いてから決めたい。${change?about+'考えが変わったわけを聞かせてみよ。':'保留した問いが幾つかあったのう。今はどうじゃ？'}`;
+   case 'yamato':return `${who}を候補とする。${change?about+'見方が変わった理由を示してくれ。':'保留した問いが複数ある。まずは話を聞こう。'} 返事を聞かずに決する気はない。`;
+   case 'henry':return `あの、${who}……${change?about+'意見が変わってたよね。きっかけ、聞いてもいい？':'保留にした質問、いくつかあったよね。今なら話せそう？'} それだけで決めつけるつもりはないよ。`;
+   case 'dominic':return `俺は${who}が気になるぜ。${change?about+'見方、どうしてひっくり返ったんだ？':'保留した質問、そのままにはしてほしくないぜ。'} 一回ちゃんと聞こう！`;
+   case 'pattino':return `${who}の話、もうちょい聞きたいかも。${change?about+'意見が変わったのってどの辺から？':'保留のままの質問あったじゃん。何からなら答えられそう？'} 吊るかはそれからでよくない？`;
+   case 'makimura':return `${who}を候補に置く。${change?about+'見方を変えた理由を聞かせてくれ。':'違う質問も保留したままだ。続きが聞きたい。'} 話を聞いてから考える。`;
+   case 'rixis':return `${who}の話から確認しよう。${change?about+'見方が変わった。間に何があった？':'保留が別々の質問で続いた理由は？'} 答え次第で候補から外すことも考える。`;
+   case 'naminami':return `${who}、判断の前にお話を聞きたいです！ ${change?about+'意見を変えた理由、教えてもらえますか？':'保留にした質問がいくつかあります。今なら答えられますか？'}`;
    case 'kaede':return '……'+who+'が気になる。'+(change?about+'意見を変えた理由が、まだわからない。':'別々の質問が、まだ答えのないまま。')+'処刑を決める前に、聞いておきたい。';
    case 'momiji':return '俺は'+who+'を候補に挙げるぞ。'+(change?about+'意見を変えた理由をまだ聞けてない。':'別々の質問を保留したきりだよな。')+'まず本人に聞こうぜ。';
    case 'melbon':return who+'を処刑候補に挙げます。'+(change?about+'意見を変えた理由が、まだ示されていません。':'保留された質問が複数、まだ残っています。')+'先にご本人の説明をうかがいませんか。';
@@ -9239,13 +9254,30 @@ function q842BlackGroundAllowed(flow,context){
  const source=flow.publicGrounds?.find(e=>e.type==='reportedResult'&&e.visibility==='public'&&e.source?.collection==='seerResults'&&e.source.snapshot?.targetId===id&&e.source.snapshot.black===true)?.source?.snapshot?.seerId;
  return !facts.broken.has(source);
 }
+// A new endorsement should use the same live grounds as a newly made proposal.
+function q857GrayGroundAllowed(flow,events,known,context){
+ if(flow?.domain!=='execution'||flow.proposalKind!=='grayEvidence'||flow.selection!=='person'||flow.targets?.length!==1)return true;
+ const rows=(flow.publicGrounds||[]).filter(e=>e.type==='publicBehaviorObservation'&&e.visibility==='public'&&
+  e.snapshot?.actorId===flow.targets[0]&&['unexplainedChange','repeatedDeferral'].includes(e.snapshot.kind)).map(e=>e.snapshot);
+ if(!rows.length)return true;
+ const evidenceIsPublic=x=>[x,x.source,x.source?.snapshot,...(x.sources||[]),...(x.sources||[]).map(s=>s.snapshot)].every(v=>v?.visibility==null||v.visibility==='public');
+ const publicEvents=events.map(e=>e.evidence?.some(x=>!evidenceIsPublic(x))?
+  {...e,evidence:e.evidence.filter(evidenceIsPublic)}:e);
+ return rows.some(row=>{
+  const ids=new Set(row.sourceEventIds||[]);
+  const at=publicEvents.findLastIndex(e=>ids.has(e.id));
+  // Unknown old grounds or a newly received private account cannot silently alter public support.
+  return at<0||!q827OpenGrayObservation(row,publicEvents.slice(0,at+1),known,context)||q827OpenGrayObservation(row,publicEvents,known,context);
+ });
+}
 function q812EndorsementAllowed(p,c){
  const flow=q4PolicyOf(c);
  // Do not silence a question or rebuttal about an old proposal; stop only renewed endorsement.
  if(!['propose','agree'].includes(c.command)||flow?.domain!=='execution'||hostile(p))return true;
  const evaluation=buildPublicExecutionEvaluation(p);
  return q812ExecutionFlowAllowed(flow,evaluation.keep)&&
-   (flow.proposalKind!=='black'||q842BlackGroundAllowed(flow));
+   (flow.proposalKind!=='black'||q842BlackGroundAllowed(flow))&&
+   (flow.proposalKind!=='grayEvidence'||q857GrayGroundAllowed(flow,grayCoreEvents(),grayKnownEventIds(p),state));
 }
 function q843PublicRetractionProof(p,original,publicRows,facts,context=state){
  if(!p.alive||p.isSelf||hostile(p)||context.phase!=='day'||context.winner||

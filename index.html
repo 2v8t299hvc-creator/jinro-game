@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.66</title>
+<title>個人用人狼アプリ v2.20.0-quality8.67</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.66">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.67">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -8008,6 +8008,27 @@ publicFoxPossibility=(id,pub)=>quality4Fox(id,pub);
 function q5WhiteCondition(e){const refs=e.evidence||e.topic?.details?.evidence||[];return refs.map(x=>x.source).filter(Boolean).find(s=>s.collection==='seerResults'&&!s.snapshot.black&&s.snapshot.targetId===e.subjectId&&byId(e.subjectId)?.alive&&divinationKillsFox(s.snapshot.day));}
 const quality4PolicyDescriptor=q4PolicyDescriptor;
 q4PolicyDescriptor=(c,b)=>({...quality4PolicyDescriptor(c,b),...(c.publicGrounds?{proposalKind:c.proposalKind,publicGrounds:copyPublicSpeechEvidence(c.publicGrounds),protection:c.protection||null}:{} )});
+// A live, similarly credible public white weakens a black-only execution case, not the target's actual role.
+function q867ContestedBlack(observer,grounds,pub,day){
+ const pick=(grounds||[]).filter(e=>e?.visibility==='public');
+ if(pick.some(e=>e.type==='publicBehaviorObservation'))return false;
+ const black=pick.find(e=>e.type==='reportedResult'&&e.source?.collection==='seerResults'&&e.source.snapshot?.black===true)?.source;
+ const b=black?.snapshot,ctx=pub?.context,ratings=pub?.roles?.roles?.seer||{};
+ if(!b||b.seerId===observer.id||!ctx?.people?.some(p=>p.id===b.targetId&&p.alive)||
+    publiclyKnownRoleFor(b.seerId,ctx.confirmed)==='seer'||ratings[b.seerId]?.status==='true')return false;
+ const credibility=id=>ratings[id]?.score??0;
+ const comparable=(r,source)=>source?.collection==='seerResults'&&Number.isInteger(source.index)&&source.index>=0&&
+  (source.visibility==null||source.visibility==='public')&&(source.snapshot?.visibility==null||source.snapshot.visibility==='public')&&
+  (r?.visibility==null||r.visibility==='public')&&r?.targetId===b.targetId&&typeof r.black==='boolean'&&
+  Number.isInteger(r.day)&&r.day>=1&&r.day<=day&&['seerId','targetId','black','day'].every(k=>source.snapshot?.[k]===r[k]);
+ const live=id=>ctx.people.some(p=>p.id===id&&p.alive&&p.claimed==='seer')&&!ctx.broken.has(id)&&!['false','broken'].includes(ratings[id]?.status);
+ if(!comparable(b,black)||!live(b.seerId))return false;
+ const seen=ctx.seerRows.filter(({record,source})=>comparable(record,source));
+ if(!seen.some(({record:r,source})=>r.black&&r.seerId===b.seerId&&r.day===b.day&&source.index===black.index)||
+    seen.some(({record:r})=>!r.black&&r.seerId===b.seerId))return false;
+ return seen.some(({record:r})=>!r.black&&r.seerId!==b.seerId&&live(r.seerId)&&
+   credibility(r.seerId)>=Math.max(50,credibility(b.seerId)-8)&&!seen.some(({record:q})=>q.seerId===r.seerId&&q.black));
+}
 const quality4PolicyCandidates=q4PolicyCandidates;
 q4PolicyCandidates=(observer,pub,board,decision,outlook,credit)=>{
  const s=q5Board(),rows=grayObservationRows(),known=grayKnownEventIds(observer),candidates=quality4PolicyCandidates(observer,pub,board,decision,outlook,credit),keep=buildPublicExecutionEvaluation(observer).keep;
@@ -8018,7 +8039,7 @@ q4PolicyCandidates=(observer,pub,board,decision,outlook,credit)=>{
  const strongBlack=pub.context.seerRows.filter(r=>r.record.black&&eligible(r.record.targetId)&&!deny?.nonWolf.has(r.record.targetId)&&!deny?.broken.has(r.record.seerId)&&
    (r.record.visibility==null||r.record.visibility==='public')&&r.record.day<=state.day&&pub.roles.roles.seer[r.record.seerId]?.status!=='broken'&&!q5View(r.record.seerId,pub).contradictions.length&&reportCredit(r.record.seerId)>51).sort((a,b)=>reportCredit(b.record.seerId)-reportCredit(a.record.seerId));
  const events=grayCoreEvents(),material=rows.filter(r=>eligible(r.actorId)&&!byId(r.actorId).claimed&&(r.interpretation.direction==='deny'&&r.kind==='unexplainedChange'||r.kind==='repeatedDeferral')&&q827OpenGrayObservation(r,events,known,state));
- const addPerson=(id,kind,grounds,trust)=>{const c=candidates.find(c=>c.action==='gray');if(!c)return;const score=(hostile(observer)?pub.people.people[id]?.score:decision.people.people[id]?.score)??50,caught=kind==='black'?clamp((trust-40)/60,.25,.85):clamp((50-score)/50+.20,.2,.7),copy={...c,targets:[id],selection:'person',components:{...c.components,catchChance:caught,information:kind==='black'?.7:.6,risk:kind==='black'?1-caught:.42,personal:clamp((50-score)/50,-.5,.5)},publicGrounds:grounds,proposalKind:kind};copy.motive=q4PolicyMotive(observer,copy,{grayTargets:[id]},board);copy.components.strategy=copy.motive.bonus;copy.score=4*copy.components.catchChance+3*copy.components.information-4*copy.components.risk+2*copy.components.slack+2*copy.components.personal+copy.components.strategy+copy.components.counter;copy.public=q4PolicyDescriptor(copy,board);candidates.push(copy);};
+ const addPerson=(id,kind,grounds,trust)=>{const c=candidates.find(c=>c.action==='gray');if(!c)return;const score=(hostile(observer)?pub.people.people[id]?.score:decision.people.people[id]?.score)??50,caught=kind==='black'?clamp((trust-40)/60,.25,.85):clamp((50-score)/50+.20,.2,.7),copy={...c,targets:[id],selection:'person',components:{...c.components,catchChance:caught,information:kind==='black'?.7:.6,risk:kind==='black'?1-caught:.42,personal:clamp((50-score)/50,-.5,.5)},publicGrounds:grounds,proposalKind:kind};if(kind==='black'&&!hostile(observer)&&q867ContestedBlack(observer,grounds,pub,state.day))copy.components.risk=Math.min(1,copy.components.risk+.30);copy.motive=q4PolicyMotive(observer,copy,{grayTargets:[id]},board);copy.components.strategy=copy.motive.bonus;copy.score=4*copy.components.catchChance+3*copy.components.information-4*copy.components.risk+2*copy.components.slack+2*copy.components.personal+copy.components.strategy+copy.components.counter;copy.public=q4PolicyDescriptor(copy,board);candidates.push(copy);};
  for(const r of strongBlack.filter((r,i,a)=>a.findIndex(x=>x.record.targetId===r.record.targetId)===i).slice(0,3)){const id=r.record.targetId,grounds=[{type:'reportedResult',visibility:'public',source:r.source}],behavior=material.find(x=>x.actorId===id);if(behavior)grounds.push(grayObservationEvidence(behavior));addPerson(id,'black',grounds,reportCredit(r.record.seerId));}
  // Several public observations may concern the same person. They should not occupy distinct candidate slots.
  const compared=new Set(strongBlack.map(r=>r.record.targetId));let graySlots=3;

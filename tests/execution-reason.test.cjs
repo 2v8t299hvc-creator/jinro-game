@@ -197,7 +197,7 @@ test('three gray candidate slots are for distinct public suspects, not three obs
  const observed=[row(2,1),row(2,2),row(2,3),row(3,4),row(4,5),row(9,6),row(5,7),row(6,8,false),row(7,9),row(8,9)];
  const pub={people:{people:{}},roles:{roles:{seer:{8:{score:60}}}},context:{people:players,confirmed:new Map(),seerRows:[{record:{day:2,black:true,seerId:8,targetId:3},source:{id:'public-report'}}]}};
  const decision={people:{people:{}},roles:pub.roles};
- const start=html.indexOf('const quality4PolicyCandidates=q4PolicyCandidates;'),end=html.indexOf('const quality4PolicySpeech=',start);
+ const start=html.indexOf('function q867ContestedBlack('),end=html.indexOf('const quality4PolicySpeech=',start);
  const candidates=vm.runInNewContext(html.slice(start,end)+';q4PolicyCandidates',{
   q4PolicyCandidates:()=>[{action:'gray',selection:'pool',targets:[2,3,4,9],components:{slack:0,counter:0}}],
   q5Board:()=>({countsKnown:true,counts:{},players,confirmed:[]}),grayObservationRows:()=>observed,grayKnownEventIds:()=>new Set([1,2,3,4,5,6,7,8,9]),

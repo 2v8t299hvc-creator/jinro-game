@@ -28,3 +28,26 @@ test('no assurance for wrong links, missing grounds, private rows, future speech
   const s=scenario();change(s);assert.equal(s.next(),null,String(change));
  }
 });
+test('a basis must be real, prior, public and spoken, with all 19 voices naming the source',()=>{
+ const {pick,voice}=vm.runInNewContext(code+';({pick:q872AnswerReport,voice:q865AnswerVoice})');
+ const name=id=>({2:'回答者',3:'対象者',4:'占い候補'})[id];
+ const ids=['kaede','momiji','melbon','milk','wanunu_iii','joshua','geode','albert','francois','max','cortes','zaemon','yamato','henry','dominic','pattino','makimura','rixis','naminami'];
+ function scene(black){
+  const answer={day:2,visibility:'public',text:'占い候補さんの'+(black?'黒':'白')+'も材料にしたよ。',evidence:[{type:'reportedResult',visibility:'public',source:{collection:'seerResults',index:0,snapshot:{seerId:4,targetId:3,day:1,black}}}]};
+  const rows=answer.evidence.map(x=>({...x.source.snapshot}));
+  return {answer,src:answer.evidence[0].source,rows,read:()=>pick(answer,3,rows,name,name)};
+ }
+ for(const black of [true,false]){
+  const report=scene(black).read();assert.equal(report.black,black);
+  const lines=ids.map(characterId=>voice({characterId},{actor:'回答者',asker:'質問者',label:'理由',report}));assert.equal(new Set(lines).size,19);
+  for(const line of lines){for(const part of ['回答者','質問者','対象者','占い候補'])assert(line.includes(part));assert.match(line,black?/黒|くろ/:/白|しろ/);assert.doesNotMatch(line,/LW|最後の狼|真確定|村確定/);}
+ }
+ for(const mutate of [
+  x=>x.answer.text='別の根拠です。',x=>x.answer.text='占い候補の黒だ。',x=>x.answer.text='占い候補の白も黒もある。',
+  x=>x.answer.visibility='private',x=>x.rows[0].visibility='withheld',x=>x.src.snapshot.visibility='private',x=>x.src.visibility='private',
+  x=>x.answer.evidence[0].visibility='private',x=>x.src.index=1,x=>x.rows[0].black=true,x=>x.src.collection='privateResults',
+  x=>x.rows[0].day=x.src.snapshot.day=3,x=>x.rows[0].targetId=x.src.snapshot.targetId=2
+ ]){
+  const x=scene(false);mutate(x);assert.equal(x.read(),null,String(mutate));
+ }
+});

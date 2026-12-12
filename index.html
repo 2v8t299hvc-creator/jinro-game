@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.71</title>
+<title>個人用人狼アプリ v2.20.0-quality8.72</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.71">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.72">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -8997,7 +8997,7 @@ q4FlowSentence=(p,f)=>{
  if(!reason)return young?'今日は、うらないの人とは別の人を守ってほしい。':'今日は占い以外の護衛を考えたい。';
  return `${target}${ids.length>1?'のいずれか':''}を${young?'守ってほしい':'護衛してほしい'}${p.characterId==='wanunu_iii'?'ぞ。':'。'}${reason}${young?(p.characterId==='wanunu_iii'?'ぞ。':'んだ。'):'からだ。'}`;
 };
-function q865AnswerGround(d,day,publicRows,observations,request,name){
+function q865AnswerGround(d,day,publicRows,observations,request,name,reports=null,publicName=name){
  if(d?.kind!=='appropriateAnswer'||d.direction!=='affirm'||d.scope!=='record'||!Array.isArray(d.sourceEventIds)||d.sourceEventIds.length!==2)return null;
  const [q,a]=d.sourceEventIds.map(id=>publicRows.get(id));
  if(!q||!a||q.phase!=='day'||a.phase!=='day'||q.command!=='question'||a.command!=='answer'||a.replyTo!==q.id||
@@ -9015,9 +9015,57 @@ function q865AnswerGround(d,day,publicRows,observations,request,name){
  const label=open?`${target}を挙げた理由`:
   target?({roleTrust:`${target}のCOの見方`,execution:`${target}を吊る案`,wolf:`${target}を狼と見るかどうか`,fox:`${target}を狐と見るかどうか`}[req.issue]||`${target}への見方`):
    {executionPolicy:'処刑の進め方',guardPolicy:'護衛の方針',informationPolicy:'情報の出し方',divinationPolicy:'占い先'}[req.issue];
- return label?{actor,asker,label}:null;
+ return label?{actor,asker,label,report:q872AnswerReport(a,row.targetId,reports,name,publicName)}:null;
 }
-function q865AnswerVoice(p,{actor,asker,label}){
+function q872AnswerReport(answer,targetId,records,name,publicName){
+ if(targetId==null||!Array.isArray(records))return null;
+ const publicOnly=x=>x?.visibility==null||x.visibility==='public';
+ if(!publicOnly(answer))return null;
+ for(const evidence of answer.evidence||[]){
+  const src=evidence?.source,snap=src?.snapshot;
+  if(evidence?.type!=='reportedResult'||src?.collection!=='seerResults'||!Number.isInteger(src.index)||!snap||
+    ![evidence,src,snap].every(publicOnly)||!Number.isInteger(snap.day)||snap.day<1||snap.day>answer.day||
+    snap.targetId!==targetId||typeof snap.black!=='boolean')continue;
+  const row=records[src.index],seer=name(snap.seerId),target=name(targetId);
+  if(!row||!seer||!target||!publicOnly(row)||JSON.stringify(row)!==JSON.stringify(snap))continue;
+  // The structured reason might have informed a reply without being spoken.
+  const spokenName=publicName(snap.seerId),quote=typeof answer.text==='string'?answer.text:'';
+  const said=spokenName&&quote.split(/[。！？\n]/).some(sentence=>{
+   const index=sentence.indexOf(spokenName);
+   if(index<0)return false;
+   const span=sentence.slice(index+spokenName.length,index+spokenName.length+24),expected=snap.black?/黒|くろ/:/白|しろ/,opposite=snap.black?/白|しろ/:/黒|くろ/;
+   return expected.test(span)&&!opposite.test(span);
+  });
+  if(said)return {seer,target,black:snap.black};
+ }
+ return null;
+}
+function q872AnswerReportVoice(p,{actor,asker,label,report:{seer,target,black}}){
+ const color=black?'黒':'白',r=`${seer}が${target}に出した${color}`,young=`${seer}が${target}に言った${black?'くろ':'しろ'}`;
+ switch(p.characterId){
+  case 'kaede':return `……${asker}が聞いた${label}のこと。${actor}は${r}も考えに入れたんだね。`;
+  case 'momiji':return `${asker}への答え、${actor}は${r}を挙げたんだな！ どこを見てたかは分かったぞ。`;
+  case 'melbon':return `${asker}からの質問に、${actor}は${r}を材料として挙げましたね。そこまで聞いて、説明が分かりました。`;
+  case 'milk':return `${asker}が聞いてたね。${actor}、${young}のことも考えてたんだね！`;
+  case 'wanunu_iii':return `${asker}にこたえて、${actor}は${young}をあげたぞ。答えをしんじるかは、べつだぞ。`;
+  case 'geode':return `${asker}の問いに、${actor}は${r}を持ち出したんだねえ。あそこが手がかりかい。`;
+  case 'albert':return `${asker}への${actor}の返答。${r}を挙げた点は確認できる。結論への賛否とは別だ。`;
+  case 'francois':return `${asker}と${actor}の話は、${r}から読み返すと分かりやすいね。`;
+  case 'max':return `${actor}が${asker}に挙げたのは${r}だよね。僕が確認したかったのは、何を判断材料にしたかだよ。`;
+  case 'cortes':return `${actor}は${asker}に対し、${r}を挙げました。回答の根拠と、判定そのものの真偽は分けておきます。`;
+  case 'zaemon':return `${asker}が聞いた話で、${actor}は${r}を取り上げておったな。そこは儂も聞き届けたぞ。`;
+  case 'yamato':return `${asker}の問いに、${actor}は${r}を示した。拙者はどの判定を見たか、覚えておこう。`;
+  case 'henry':return `${asker}が聞いてくれた話……。${actor}が見てたのは${r}だったんだね、僕もそこは分かったよ。`;
+  case 'dominic':return `${asker}への${actor}の返事、${r}を挙げてたぜ。どっからその話になったのか、やっと分かった。`;
+  case 'pattino':return `${asker}に聞かれて、${actor}が挙げたのって${r}だったじゃん。なるほど、そこを見てたのか。`;
+  case 'makimura':return `${asker}への${actor}の返事では${r}が出た。俺は、判定とそこからの読みを分けて考えたい。`;
+  case 'rixis':return `${actor}は${asker}の問いに${r}を挙げた。次は、その判定からどう考えたかを見たい。`;
+  case 'naminami':return `${asker}の質問に、${actor}は${r}も挙げてくれましたね。ワタシ、あとでその判定を読み返したいです！`;
+  default:return `${asker}の質問に、${actor}は${r}を挙げて答えたね。どの判定を見たかは分かったよ。`;
+ }
+}
+function q865AnswerVoice(p,{actor,asker,label,report=null}){
+ if(report)return q872AnswerReportVoice(p,{actor,asker,label,report});
  switch(p.characterId){
   case 'kaede':return `……${asker}が聞いた${label}の話、${actor}はちゃんと理由まで話してくれたね。そこは聞けてよかったな。`;
   case 'momiji':return `${asker}が聞いた${label}か。${actor}、理由まで答えたのはいいな。納得したのはそこだぞ。`;
@@ -9053,7 +9101,7 @@ function q84AssessmentText(p,d){
  if(d.actorId===d.subjectId){const r=q71SelfArgumentReason(p,d);return r?positive?`${actor}の説明は、${r}という点と合っている。`:`${actor}の説明には引っかかる。${r}。`:null;}
  if(d.kind==='appropriateAnswer'){
   const ground=q865AnswerGround(d,state.day,readPublicDiscussionLog().publicReplies,grayObservationRows(),discussionQuestionRequest,
-   id=>byId(id)?morningName(p,id):null);
+   id=>byId(id)?morningName(p,id):null,state.publicRecords?.seerResults,id=>byId(id)?.name??null);
   return ground?q865AnswerVoice(p,ground):null;
  }
  if(q84Young(p))return `${actor}の話、${positive?'いいと思う':'へんだと思う'}${p.characterId==='wanunu_iii'?'ぞ':'よ'}。${reason}。`;

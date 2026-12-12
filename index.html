@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.60</title>
+<title>個人用人狼アプリ v2.20.0-quality8.61</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.60">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.61">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -295,7 +295,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
   <div id="notesStatus" class="muted" aria-live="polite">入力は自動で保存されます。</div>
 </section>
 <script>
-const GAME_VERSION="2.20.0-quality8.60";
+const GAME_VERSION="2.20.0-quality8.61";
 // 投票AI導入までの暫定制約。公開の村人証明としては使用しない。
 const PLAYER_RESULT_TRUTH_ONLY=true;
 function temporaryPlayerResultColor(targetId){
@@ -7456,7 +7456,7 @@ function grayKnownEventIds(observer){
 }
 function grayObservationEvidence(row){return {type:'publicBehaviorObservation',visibility:'public',observationId:row.id,snapshot:JSON.parse(JSON.stringify(row))};}
 // A reversal ceases to be fresh execution evidence once its speaker gives a public, on-topic explanation.
-function q827OpenGrayObservation(row,events,known,context){
+function q827OpenGrayObservation(row,events,known,context,legacyDeferralIds=false){
  const ids=row.sourceEventIds||[],visible=e=>e?.phase==='day'&&(e.visibility==null||e.visibility==='public')&&e.day<=context.day&&known.has(e.id);
  const sources=ids.map(id=>events.find(e=>e.id===id));
  if(!sources.length||!sources.every(visible))return false;
@@ -7472,7 +7472,11 @@ function q827OpenGrayObservation(row,events,known,context){
    const resolved=events.slice(events.indexOf(hold)+1).some(e=>
     visible(e)&&e.command==='answer'&&e.speakerId===row.actorId&&e.replyTo===question.id&&
     e.subjectId===request.subjectId&&topicMatchesStoredGrayQuestion(e,request,context)&&graySpecificReason(e));
-   if(!resolved)open.add(question.id);
+   if(!resolved){
+    // Two people asking about the same issue is pressure from two people, not two omissions.
+    const scoped=request.subjectId!=null&&['wolf','fox','roleTrust','execution','personReliability'].includes(request.issue);
+    open.add(!legacyDeferralIds&&scoped?JSON.stringify(['issue',request.subjectId,request.issue,request.role??null]):JSON.stringify(['statement',question.id]));
+   }
   }
   return open.size>=2;
  }
@@ -9318,8 +9322,9 @@ function q857GrayGroundAllowed(flow,events,known,context){
  return rows.some(row=>{
   const ids=new Set(row.sourceEventIds||[]);
   const at=publicEvents.findLastIndex(e=>ids.has(e.id));
+  // Recognize an older proposal by the rule it was made with; evaluate new assent by distinct issues.
   // Unknown old grounds or a newly received private account cannot silently alter public support.
-  return at<0||!q827OpenGrayObservation(row,publicEvents.slice(0,at+1),known,context)||q827OpenGrayObservation(row,publicEvents,known,context);
+  return at<0||!q827OpenGrayObservation(row,publicEvents.slice(0,at+1),known,context,true)||q827OpenGrayObservation(row,publicEvents,known,context);
  });
 }
 function q812EndorsementAllowed(p,c){

@@ -149,3 +149,25 @@ test('agreement clarifies only the common part of the current public gray propos
  assert.equal(say({id:2},c,named,{...source,flow:{...named,targets:[9]}},2,()=>''),'');
  assert.equal(say({id:2},c,{...named,proposalKind:'black'},{...source,flow:named},2,()=>''),'');
 });
+
+test('two distinct questioners asking the same public issue do not create two deferrals',()=>{
+ const other={...ask(21,3),speakerId:6,questionRequest:{...a.questionRequest,direction:'deny'}};
+ const hOther=hold(22,other),holds={kind:'repeatedDeferral',actorId:2,sourceEventIds:[ha.id,hOther.id]};
+ assert.equal(openHolds([a,ha,other,hOther],[ha,hOther]),false);
+ assert.equal(verdict([a,ha,other,hOther],grayFlow([holds])),false,'do not renew a legacy proposal');
+ assert.equal(verdict([a,ha,other,hOther],grayFlow([holds]),{command:'rebut'}),true);
+ assert.equal(verdict([a,ha,other,hOther],grayFlow([holds]),{command:'question'}),true);
+ assert.equal(verdict([a,ha,other,hOther],grayFlow([holds]),{known:[a.id,ha.id]}),true,'unknown historical basis is not a newly verified contradiction');
+ const distinct={...other,questionRequest:{...other.questionRequest,issue:'fox'}};
+ assert.equal(openHolds([a,ha,distinct,hOther],[ha,hOther]),true);
+ assert.equal(verdict([a,ha,distinct,hOther],grayFlow([holds])),true);
+ assert.equal(openHolds([a,ha,other,hOther,b,hb],[ha,hOther,hb]),true);
+});
+test('same target with different claimed role is distinct; a duplicate never hides a third separate question',()=>{
+ const q=(question,role)=>({...question,subjectId:3,questionRequest:{...question.questionRequest,subjectId:3,issue:'roleTrust',role}});
+ const first=q(a,'seer'),repeat=q(b,'seer'),another=q(c,'medium');
+ const f=hold(ha.id,first),r=hold(hb.id,repeat),z=hold(hc.id,another);
+ assert.equal(openHolds([first,f,repeat,r],[f,r]),false);
+ assert.equal(openHolds([first,f,repeat,r,another,z],[f,r,z]),true);
+ assert.equal(openHolds([first,f,repeat,r,another,z,answer(30,another,{proposition:{issue:'roleTrust',role:'medium'}})],[f,r,z]),false);
+});

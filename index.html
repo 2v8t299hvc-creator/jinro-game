@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.82</title>
+<title>個人用人狼アプリ v2.20.0-quality8.83</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.82">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.83">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -8955,12 +8955,44 @@ function q84Reason(p,c){
  }
  return conversationReason(p,c);
 }
+// An intuition is a provisional suspicion, not proof, a vote, or a claim about a specific act.
+function q883GutVoice(id,n){
+ const lines={
+  joshua:`僕は今なら${n}が気になる。勘の段階だから、まだ決めつけないよ。`,
+  geode:`勘だけどねえ、${n}がどうも気になる。もう少し声を聞いてからだな。`,
+  albert:`${n}を少し疑っている。ただの印象だ。今はその先まで言えない。`,
+  momiji:`俺が気になるのは${n}だな！ まだ勘だし、話も聞きたいぞ。`,
+  kaede:`……${n}かな。なんとなく気になるだけで、うまく理由を言えるほどじゃないけど。`,
+  francois:`${n}が少し気になるかな。まだ印象の話だし、次に何を話すかも聞いておきたいね。`,
+  melbon:`${n}には少し引っかかりますね。今は印象にすぎませんので、もう少し伺ってから考えたいです。`,
+  milk:`ぼくは${n}がちょっとあやしい気がする。でも、まだそう思っただけだよ。`,
+  max:`僕は今のところ${n}だな。勘で挙げただけだから、これで決めるつもりはないよ。`,
+  cortes:`${n}のことは少々気にかかります。とはいえ、まだ印象の域を出ません。`,
+  zaemon:`儂の勘では${n}が気になるのう。決めつけはせぬ。もう一声聞こうぞ。`,
+  yamato:`拙者は${n}が気になる。されど勘は勘、まだ判断の根にはせぬ。`,
+  henry:`${n}が少し気になってる……。あ、僕の勘だから、これだけで決めたいわけじゃないよ。`,
+  dominic:`俺の勘なら${n}だな。ま、名前を挙げたからって、これで決まりじゃねえぞ。`,
+  pattino:`今なら${n}かなー。ぶっちゃけ勘だし、もうちょい話を聞いてから考えたい。`,
+  makimura:`俺は${n}を少し疑ってる。今は印象だし、どこまで言えるかは話を聞いてからだな。`,
+  rixis:`${n}が気になるけど、今のは印象。根拠と一緒くたにはしないよ。`,
+  wanunu_iii:`ぼくは${n}がちょっとあやしい気がするぞ。かんだから、まだ決めないぞ。`,
+  naminami:`ワタシは${n}が少し気になっています。でも、まだ印象だけです。もう少しお話を聞きたいです！`
+ };
+ return lines[id]||lines.joshua;
+}
+function q883GutOnly(p,c,t){
+ if(t?.variant!=='gutSuspect'||!(c.command==='suspect'||c.command==='answer'&&c.variant==='positionAnswer'))return false;
+ const evidence=q84Evidence(c),question=c.command==='answer'?c.replyTo:null;
+ return evidence.some(e=>e.type==='subjectiveIntuition')&&evidence.every(e=>e.type==='subjectiveIntuition'||
+  question!=null&&e.type==='discussionStatement'&&e.eventId===question);
+}
 function q84OpinionText(p,c){
  const t=c.topic||c.topicForReason;if(!t)return null;
  // Known results and surviving divination retain the existing certainty/conditional renderer.
  if(!['basicSuspect','gutSuspect','basicTrust','roleTruth'].includes(t.variant)||String(t.details?.certainty||'').startsWith('confirmed')||q6OwnPublishedResult(p,t))return null;
  const prop=discussionProposition(c),n=morningName(p,c.subjectId??t.targetId),first=CONVERSATION_FIRST_PERSON[p.characterId]||'僕';
  const doubt=t.variant==='basicSuspect'||t.variant==='gutSuspect',role=t.variant==='roleTruth',wolfLead=doubt&&t.variant!=='gutSuspect'&&q84Evidence(c).some(e=>e.source?.snapshot?.seerId!=null&&e.source.snapshot.targetId===(c.subjectId??t.targetId)&&e.source.snapshot.black);
+ if(q883GutOnly(p,c,t))return q883GutVoice(p.characterId,n);
  const claim=role?`${n}を本物寄りに見ている`:doubt?`${n}が怪しい`:`${n}は狼じゃなさそう`;
  const lines={
  joshua:()=>role?`${n}が本物だと思うよ。`:doubt?`${first}は${n}を疑ってる。`:`${n}は狼じゃないと思う。`,

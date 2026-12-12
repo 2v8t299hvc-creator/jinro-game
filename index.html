@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.69</title>
+<title>個人用人狼アプリ v2.20.0-quality8.70</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.69">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.70">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9229,6 +9229,7 @@ function q84Plan(p,c){
  const plan={schemaVersion:1,purpose:null,referenceIds:refs};
  if(c.variant==='selfDefense'&&!q850LiveSelfDefense(p,c))return null;
  if(c.variant==='changedBlack843')return q843RetractionText(p,c)?{...plan,purpose:'reviseExecution'}:null;
+ if(c.variant==='publicContrast870')return q870Contrast(p,c)?{...plan,purpose:'compareDisagreement'}:null;
  if(c.variant==='conversationSummary'||c.summaryIds){const relation=q84Summary(c);return relation?{...plan,purpose:'compareDisagreement',summary:relation}:null;}
  if(c.variant==='noConclusion'&&!c.replyTo||t?.variant==='basicWait'||t?.variant==='morningInfo')return null;
  if(c.variant==='semanticSupplement'&&q84Evidence(c).every(e=>e.type==='discussionStatement'))return null;
@@ -9560,6 +9561,78 @@ function q864AssentRevisionVoice(p,{targetId,proof}){
   default:return `${t}吊りへの賛成は取り消すよ。${why}から、今ある情報で考え直したい。`;
  }
 }
+// Revisit only a real, still-current split in today's public conversation.
+function q870PublicContrast(p,context,publicRows,known,valid,proposition,blocked=new Set(),discredited=new Set()){
+ const people=new Map(context.players.map(x=>[x.id,x])),latest=new Map(),groups=new Map();
+ const publicOnly=x=>x?.visibility==null||x.visibility==='public';
+ const already=new Set([...publicRows.values()].filter(e=>e.day===context.day&&e.phase==='day'&&e.variant==='publicContrast870').map(e=>e.subjectId));
+ for(const e of publicRows.values()){
+  if(e.phase!=='day'||e.day!==context.day||!publicOnly(e)||!people.get(e.speakerId)?.alive||
+    !['suspect','trust','agree','rebut','answer','defend'].includes(e.command))continue;
+  const a=proposition(e);
+  if(a.issue!=='wolf'||!['affirm','deny'].includes(a.direction)||a.subjectId!==e.subjectId||
+    !people.get(e.subjectId)?.alive||e.subjectId===e.speakerId||e.subjectId===p.id||blocked.has(e.subjectId)||already.has(e.subjectId))continue;
+  // An unremembered newer line invalidates the old stance; it cannot be quoted.
+  latest.set(e.speakerId+':'+e.subjectId,{e,a});
+ }
+ for(const {e,a} of latest.values()){
+  if(e.speakerId===p.id||!known.has(e.id))continue;
+  const evidence=e.evidence||[];
+  if(evidence.some(x=>!publicOnly(x)||!publicOnly(x.source)||!publicOnly(x.source?.snapshot))||!valid(evidence))continue;
+  const reported=evidence.find(x=>{
+   const r=x.source?.snapshot;
+   return x.type==='reportedResult'&&x.source?.collection==='seerResults'&&r?.targetId===e.subjectId&&
+    Number.isInteger(r.day)&&r.day>=1&&r.day<=context.day&&typeof r.black==='boolean'&&people.has(r.seerId)&&!discredited.has(r.seerId)&&
+    r.black===(a.direction==='affirm');
+  });
+  const group=groups.get(e.subjectId)||{affirm:[],deny:[]};
+  group[a.direction].push({e,reported});groups.set(e.subjectId,group);
+ }
+ const order=new Map([...publicRows.keys()].map((id,i)=>[id,i]));
+ const pairs=[];
+ for(const [subjectId,g] of groups)for(const up of g.affirm)for(const down of g.deny){
+  if(!up.reported&&!down.reported)continue;
+  const [first,last]=[up,down].sort((a,b)=>order.get(a.e.id)-order.get(b.e.id));
+  pairs.push({subjectId,up:up.e,down:down.e,refs:[first.e.id,last.e.id],report:last.reported||first.reported,
+   time:order.get(last.e.id),earlier:order.get(first.e.id)});
+ }
+ return pairs.sort((a,b)=>b.time-a.time||b.earlier-a.earlier)[0]||null;
+}
+function q870ContrastVoice(p,{subject,up,down,seer,black}){
+ const color=black?'黒':'白',arg=`${up}は${subject}を疑ってて、${down}はその疑いには慎重`;
+ const report=`${seer}の${color}判定`;
+ switch(p.characterId){
+  case 'kaede':return `……${arg}だよね。${report}は出てるけど、それをどう読んだか、二人の話を聞きたいな。`;
+  case 'momiji':return `${arg}なんだな！ ${report}があるけど、別の決め手があったのか？ 聞かせてくれよ。`;
+  case 'melbon':return `${subject}への疑いについて、${up}と${down}の見方が違いますね。${report}をそれぞれどう受け取ったか、伺いたいです。`;
+  case 'milk':return `${up}は${subject}をあやしいって、${down}はすぐにはうたがってないよね。${seer}の${black?'くろ':'しろ'}、二人はどう思ったの？`;
+  case 'wanunu_iii':return `${up}は${subject}をうたがって、${down}はすぐにはうたがってないぞ。${seer}の${black?'くろ':'しろ'}を、どう考えたのか聞きたいぞ。`;
+  case 'geode':return `${arg}、と。${report}も出てたねえ。どこで話が分かれたんだい？`;
+  case 'albert':return `${arg}だ。${report}をどこまで材料にするか。まずそこから比べよう。`;
+  case 'francois':return `${subject}について、${up}と${down}は結論が違うね。${report}もある。二人の考えはどこで分かれたのかな。`;
+  case 'max':return `${arg}だよね。${report}のほかに、何を材料にしたのかが気になるよ。`;
+  case 'cortes':return `${subject}を疑う${up}と、疑うには早いと見る${down}ですね。${report}の扱いから、見解を照らし合わせたいところです。`;
+  case 'zaemon':return `${subject}を疑う${up}と、そうは見ぬ${down}か。${report}をどう読んだのか、儂にも聞かせておくれ。`;
+  case 'yamato':return `${subject}を疑う${up}、疑いを急がない${down}。${report}をどう受け取ったのか。拙者はそこを先に確かめたい。`;
+  case 'henry':return `${arg}、で合ってるかな……。${report}の話から、僕にももう少し聞かせてくれる？`;
+  case 'dominic':return `${arg}ってわけだ。${report}もあるけど、何が決め手か教えてくれよ！`;
+  case 'pattino':return `${arg}じゃん？ ${report}も出てるけど、どのへんで意見が割れた感じ？`;
+  case 'makimura':return `${arg}だな。${report}の話と、二人がそこからどう読んだかは、分けて聞こう。`;
+  case 'rixis':return `${arg}だ。${report}が出てることは同じだ。二人の発言で、判断が分かれた箇所を見たい。`;
+  case 'naminami':return `${subject}への見方が${up}と${down}で違いましたね。${report}をどう考えたのか、お二人の言葉で聞いてみたいです。`;
+  default:return `${arg}だ。${report}は一つの材料だね。どう見たか、二人の理由を比べたいな。`;
+ }
+}
+function q870Contrast(p,c=null){
+ if(!state.publicRecords?.seerResults?.length||!(state.discussion?.events||[]).some(e=>e.day===state.day&&e.evidence?.some(x=>x.type==='reportedResult'&&x.source?.collection==='seerResults')))return null;
+ const rows=readPublicDiscussionLog().publicReplies;
+ if(rows.size<2)return null;
+ const truth=solvePublicTruth();
+ const fact=q870PublicContrast(p,state,rows,grayKnownEventIds(p),e=>!hasPrivateSpeechData(e)&&discussionEvidenceValid(e),
+  discussionProposition,new Set(truth.confirmed.keys()),new Set(truth.broken.keys()));
+ if(!fact||c&&(!Array.isArray(c.summaryIds)||fact.subjectId!==c.subjectId||fact.refs.length!==c.summaryIds.length||fact.refs.some((id,i)=>id!==c.summaryIds[i])||!c.evidence.some(e=>JSON.stringify(e)===JSON.stringify(fact.report))))return null;
+ return fact;
+}
 function q85Purpose(p,c){
  if(!q812EndorsementAllowed(p,c))return null;
  if(!q85Allowed(c))return null;
@@ -9576,6 +9649,7 @@ function q85Purpose(p,c){
    purpose='elicit';effect='obtainMorningReport';explicitTarget=id;
   }
  }
+ else if(c.variant==='publicContrast870'){purpose='respond';effect='comparePublicStances';explicitTarget=c.subjectId;}
  else if(a?.kind==='appropriateAnswer'){purpose='respond';effect='acknowledgePublicAnswer';}
  else if(c.variant==='changedBlack843'){purpose='respond';effect='reviseExecution';}
  else if(c.command==='defend'){purpose='protect';effect='reconsiderPressure';}
@@ -9734,6 +9808,13 @@ discussionCandidates=p=>{
   const c=q85NewCandidate(p,{command:'suspect',subjectId:target.id,claim:'negative',variant:'absentRoleClaim85',topic,evidence,weight:.4});if(c&&!state.discussion.events.some(e=>e.day===state.day&&e.subjectId===target.id&&e.variant==='absentRoleClaim85'))list.push(c);
  }
  const retraction=q843RetractionCandidate(p);if(retraction)list.push(retraction);
+ const comparison=q870Contrast(p);
+ if(comparison){
+  const notes=[...[comparison.up,comparison.down].map(discussionRef),comparison.report];
+  const c=q85NewCandidate(p,{command:'organize',variant:'publicContrast870',subjectId:comparison.subjectId,
+   summaryIds:comparison.refs,evidence:notes,weight:.18});
+  if(c)list.push(c);
+ }
  list.push(...q85DivinationCandidates(p,pub,list));
  return list.filter(c=>!!q85Purpose(p,c)).map(c=>({...c,publicPurpose85:q85Purpose(p,c)}));
 };
@@ -9799,6 +9880,11 @@ discussionText=(p,c)=>{
  const purpose=q85Purpose(p,c);if(!purpose)return '';
  const t=c.topic||c.topicForReason;
  if(c.variant==='changedBlack843')return q843RetractionText(p,c);
+ if(c.variant==='publicContrast870'){
+  const f=q870Contrast(p,c);if(!f)return '';
+  const name=id=>morningName(p,id);
+  return q870ContrastVoice(p,{subject:name(f.subjectId),up:name(f.up.speakerId),down:name(f.down.speakerId),seer:name(f.report.source.snapshot.seerId),black:f.report.source.snapshot.black});
+ }
  if(c.variant==='absentRoleClaim85')return `${morningName(p,c.subjectId)}の${roleName(t.details.role)}COは、配役と合わない。今回は${roleName(t.details.role)}がいないから${q84Young(p)?'だよ':'だ'}。`;
  if(t?.variant==='divinationProposal85')return q85DivinationText(p,c);
  if(c.variant==='positionQuestion'&&t?.details?.requestedRole85==='medium')return q860MediumQuestionText(p,c);

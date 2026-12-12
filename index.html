@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.62</title>
+<title>個人用人狼アプリ v2.20.0-quality8.63</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.62">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.63">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9451,9 +9451,11 @@ function q85NewCandidate(p,c){
  return c;
 }
 // Evaluate the next report, not another vote on the reports the village already has.
-function q844DivinationContext(context,targetId,day){
+function q844DivinationContext(context,targetId,day,includeRecentDead=false){
  const viable=context.people.filter(p=>p.alive&&p.claimed==='seer'&&!context.broken.has(p.id)).map(p=>p.id);
- const rows=context.seerRows.filter(({record:r,source})=>r.targetId===targetId&&viable.includes(r.seerId)&&
+ const historical=includeRecentDead?new Set(context.people.filter(p=>!p.alive&&p.claimed==='seer'&&!context.broken.has(p.id)).map(p=>p.id)):null;
+ const rows=context.seerRows.filter(({record:r,source})=>r.targetId===targetId&&
+   (viable.includes(r.seerId)||(historical?.has(r.seerId)&&r.day>=day-1))&&
    Number.isInteger(r.day)&&r.day>=1&&r.day<=day&&typeof r.black==='boolean'&&
    (r.visibility==null||r.visibility==='public')&&(source?.visibility==null||source.visibility==='public'));
  const read=new Set(rows.map(({record:r})=>r.seerId)),open=viable.filter(id=>!read.has(id));
@@ -9467,8 +9469,14 @@ function q856ExternalSeers(facts,speakerId){return facts.open.filter(id=>id!==sp
 function q85DivinationCandidates(p,pub,base){
  if(!q85Role('seer').possible||!pub.context.people.some(x=>x.alive&&x.claimed==='seer'&&!pub.context.broken.has(x.id)))return [];
  const decision=buildSpeechDecisionInformation(p,pub),outlook=buildCharacterOutlook(p,pub,p.role==='wolf'),sources=q85CoEvidence('seer'),out=[];
+ const canReadArchive=pub.context.people.some(x=>!x.alive&&x.claimed==='seer'&&!pub.context.broken.has(x.id));
  for(const target of pub.context.people.filter(x=>x.alive&&x.id!==p.id&&!x.claimed&&!pub.context.confirmed.has(x.id))){
-  const facts=q844DivinationContext(pub.context,target.id,state.day),others=q856ExternalSeers(facts,p.id);
+  const live=q844DivinationContext(pub.context,target.id,state.day);
+  // For daytime discussion only, losing the speaker does not erase a recent
+  // result already spoken aloud. The request itself still goes to the living.
+  const archived=!canReadArchive||live.pair?null:q844DivinationContext(pub.context,target.id,state.day,true);
+  const fromRecord=!!archived?.pair&&archived.pair.some(r=>r.record.day>=state.day-1);
+  const facts=fromRecord?archived:live,others=q856ExternalSeers(facts,p.id);
   if(!others.length)continue;
   const rows=facts.rows,accepted=rows.filter(r=>decision.roles.roles.seer[r.record.seerId]?.status==='true');
   if(accepted.length)continue;
@@ -9483,7 +9491,7 @@ function q85DivinationCandidates(p,pub,base){
   const evidence=conflict?[...facts.pair.map(r=>({type:'reportedResult',visibility:'public',source:r.source})),...availableCO.slice(-1)]:
     suspicion?[...copyPublicSpeechEvidence(suspicion.evidence),...availableCO.slice(-1)]:availableCO.slice(-1);
   if(conflict&&!availableCO.length)continue;
-  const topic={kind:'information',variant:'divinationProposal85',targetId:target.id,details:{certainty:'inferred',reason85:reason,evidence,...(conflict?{openSeer844:assignment,quotedSplit844:facts.pair.map(r=>r.record.seerId)}:{})}};
+  const topic={kind:'information',variant:'divinationProposal85',targetId:target.id,details:{certainty:'inferred',reason85:reason,evidence,...(conflict?{openSeer844:assignment,quotedSplit844:facts.pair.map(r=>r.record.seerId),...(fromRecord?{pastSources863:true}:{})}:{})}};
   const c=q85NewCandidate(p,{command:'propose',subjectId:target.id,variant:'divinationProposal85',topic,evidence,weight:.12*(.6+.1*(personalityProfile(p)?.stats.logic??3))});
   if(c){c.weight*=affinityCandidateFactor(p,c);if(isStrategicDiscussionVillage())c.weight*=strategicCandidateFactor(p,c,buildDiscussionPlan(p,pub));out.push(c);}
  }
@@ -9588,6 +9596,29 @@ function q844DivinationText(p,c){
  const who=d.openSeer844==null?null:morningName(p,d.openSeer844);
  const available=who??'まだ結果を出していない別の占いCOの人';
  const ownBlack=d.quotedSplit844[0]===p.id,ownWhite=d.quotedSplit844[1]===p.id;
+ if(d.pastSources863){
+  switch(p.characterId){
+   case 'kaede':return `……${subject}のこと、${black}が黒、${white}が白って記録に残ってるよね。${available}の結果も聞いてから考えたいな。`;
+   case 'momiji':return `待ってくれ、前に出た判定も残ってるだろ。${subject}に${black}は黒、${white}は白だ。${available}、今夜見てくれないか？`;
+   case 'melbon':return `記録を見返すと、${subject}に${black}は黒、${white}は白でしたね。${available}にも占っていただけませんか？`;
+   case 'cortes':return `${subject}について、${black}の黒も${white}の白も、まだ記録にございます。${available}からも判定を伺いたいところです。`;
+   case 'pattino':return `${subject}の判定、記録じゃ${black}が黒で${white}が白だよ。ここで決めちゃう前に、${available}にも見てもらわない？`;
+   case 'milk':return `${subject}のこと、${black}はくろで、${white}はしろって言ってたよ。${available}のこたえも聞きたいな。`;
+   case 'wanunu_iii':return `${black}はくろ、${white}はしろ。前のこたえも残ってるぞ。${who??'まだ見てないうらないの人'}、${subject}を見てほしいぞ。`;
+   case 'geode':return `記録を見直したよ。${subject}に${black}は黒、${white}は白だったね。${available}にも占ってもらえないかい？`;
+   case 'yamato':return `経過を確認しよう。${subject}に${black}が黒、${white}が白だ。次は${available}に見てもらう案を出すよ。`;
+   case 'naminami':return `${subject}は、前に${black}が黒、${white}が白って言ってましたよね。${available}の結果も聞いてみませんか？`;
+   case 'albert':return `記録を確認した。${subject}に対して${black}は黒、${white}は白だ。${available}に追加の占いを提案する。`;
+   case 'francois':return `以前の${subject}への判定は、${black}が黒、${white}が白でしたね。${available}にも見ていただけないかな。`;
+   case 'max':return `${subject}の判定、${black}の黒と${white}の白が記録にある。今の情報と照らすなら、${available}にも見てほしい。`;
+   case 'zaemon':return `前の話を忘れちゃおらん。${subject}に${black}は黒、${white}は白じゃった。${available}にも占ってもらってはどうじゃ。`;
+   case 'henry':return `前の記録だと、${subject}に${black}が黒、${white}が白だったよね。${available}にも一度見てもらっていいかな。`;
+   case 'dominic':return `ログを見てくれ。${subject}に${black}は黒、${white}は白だ。${available}、今夜見てくれると助かるぜ！`;
+   case 'makimura':return `${subject}に対する${black}の黒と${white}の白が、記録に残ってる。${available}にも占ってもらわないか。`;
+   case 'rixis':return `前の判定は${subject}に${black}が黒、${white}が白。そこはまだ割れたままだ。${available}にも確かめてほしい。`;
+   default:return `記録では${subject}に${black}が黒、${white}が白を出してる。${available}にも占ってほしいな。`;
+  }
+ }
  if(ownBlack||ownWhite){
   const self=ownBlack?black:white,opponent=ownBlack?white:black,own=ownBlack?'黒':'白',other=ownBlack?'白':'黒';
   switch(p.characterId){

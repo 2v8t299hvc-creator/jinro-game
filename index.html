@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.61</title>
+<title>個人用人狼アプリ v2.20.0-quality8.62</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.61">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.62">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -2759,12 +2759,12 @@ function isProtectedSeerTarget(target,confirmed=getPublicConfirmations()){
   }
   return true;
 }
-function preferredSeerTargets(observer,targets,results,confirmed=getPublicConfirmations()){
+function preferredSeerTargets(observer,targets,results,confirmed=getPublicConfirmations(),reports=state.publicRecords.seerResults||[]){
   const seen=new Set(results.map(r=>r.target??r.targetId));
   const useful=targets.filter(p=>p.id!==observer.id&&!isProtectedSeerTarget(p,confirmed));
   const fresh=useful.filter(p=>!seen.has(p.id));
   const pool=fresh.length?fresh:useful;
-  const reported=new Set((state.publicRecords.seerResults||[]).filter(r=>r.seerId!==observer.id).map(r=>r.targetId));
+  const reported=new Set(reports.filter(r=>r.seerId!==observer.id).map(r=>r.targetId));
   const tier=p=>p.claimed?2:reported.has(p.id)?1:0;
   const best=Math.min(...pool.map(tier));
   return pool.filter(p=>tier(p)===best);
@@ -2783,9 +2783,16 @@ function q851SplitDivinationTargets(seerId,results,context){
 }
 function autoSeerTarget(p,results){
  const alive=living();
- if(!p.isSelf&&p.claimed==='seer'&&alive.filter(x=>x.id!==p.id&&x.claimed==='seer').length>=2){
-  const publicFacts=roleTrustPublicContext(true),ids=q851SplitDivinationTargets(p.id,results,{...publicFacts,day:state.day});
-  if(ids.length)return randomChoice(alive.filter(x=>ids.includes(x.id)));
+ if(!p.isSelf&&p.claimed==='seer'){
+  const publicFacts=roleTrustPublicContext(true);
+  if(alive.filter(x=>x.id!==p.id&&x.claimed==='seer').length>=2){
+   const ids=q851SplitDivinationTargets(p.id,results,{...publicFacts,day:state.day});
+   if(ids.length)return randomChoice(alive.filter(x=>ids.includes(x.id)));
+  }
+  // A broken claim never covers someone. An unbroken published result still
+  // counts even if its author has since died; nothing is erased from the log.
+  const reports=publicFacts.seerRows.map(r=>r.record).filter(r=>!publicFacts.broken.has(r.seerId));
+  return randomChoice(preferredSeerTargets(p,alive,results,publicFacts.confirmed,reports));
  }
  return randomChoice(preferredSeerTargets(p,alive,results));
 }

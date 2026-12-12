@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.75</title>
+<title>個人用人狼アプリ v2.20.0-quality8.76</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.75">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.76">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9951,10 +9951,36 @@ function q844DivinationText(p,c){
   default:return `${subject}に${black}が黒、${white}が白を出してる。${available}にも占ってほしいな。`;
  }
 }
+// "Clarify" means a reason to learn more, not already knowing what the result will say.
+function q876ClarifyVoice(id,name){
+ switch(id){
+  case 'joshua':return `${name}を占ってほしいな。僕はまだ、話を聞いただけじゃ見方を決めきれないんだ。`;
+  case 'geode':return `${name}を占ってみないかい？ おじさんの勘だけで話を進めるより、新しい手がかりが一つあるといいねえ。`;
+  case 'albert':return `${name}への占いを提案する。今の話だけで判断せず、照合できる材料を一つ足したい。`;
+  case 'momiji':return `${name}を占ってくれよ！ 俺が今どっちか決めるより、結果も聞いて考えたいんだ。`;
+  case 'kaede':return `……${name}のこと、僕はまだ見方が定まらないんだ。占ってもらって、その結果も聞いてみたいな。`;
+  case 'francois':return `${name}に占いを使ってはどうかな。印象に頼るより、もう一つ比べる材料が欲しいところだね。`;
+  case 'melbon':return `${name}の占いをお願いできますか。今の私には判断材料が足りませんので、結果も踏まえて考えたいです。`;
+  case 'milk':return `${name}のこと、ぼくはまだよくわかんない。うらなったこたえも聞いてから考えたいな！`;
+  case 'max':return `${name}を占ってみるべきじゃないか。僕の印象が当てになるかも、材料が増えれば考え直せる。`;
+  case 'cortes':return `${name}への判定をお伺いできればと存じます。お話だけで結論を出す前に、見比べる材料を増やしたいのです。`;
+  case 'zaemon':return `${name}を占ってはどうじゃ。余はまだ決めかねておる。今夜の結果も聞いてから考えようぞ。`;
+  case 'yamato':return `${name}を占う案を出そう。拙者は、今の印象と新しい判定とを照らし合わせてみたい。`;
+  case 'henry':return `あの……${name}を占ってもらってもいいかな。僕、今の話だけで決めちゃうのは不安なんだ。`;
+  case 'dominic':return `${name}を占ってほしいぜ！ 俺はまだ決めきれてねえし、結果が出たら今の話と突き合わせよう。`;
+  case 'pattino':return `${name}、占ってみたらどう？ 俺は今の印象だけで決めるより、もう一個手がかり欲しいな。`;
+  case 'makimura':return `${name}を占ってみないか。俺は今の見方をいったん置いて、結果が出てからもう一度考えたい。`;
+  case 'rixis':return `${name}を占う案にしたい。出た結果を今までの発言に照らせば、どこを見直すべきか考えられる。`;
+  case 'wanunu_iii':return `${name}をうらなってほしいぞ。ぼくはまだ決められないし、こたえを聞いたらもういっかいかんがえるぞ。`;
+  case 'naminami':return `${name}を占ってみませんか？ ワタシはまだ考えがまとまらないので、結果も聞いてから皆さんと話したいです！`;
+  default:return `${name}を占ってほしいな。判断の材料をもう一つ増やしたい。`;
+ }
+}
 function q85DivinationText(p,c){
  if(!q85Allowed(c))return '';
  const specific=q844DivinationText(p,c);if(specific)return specific;
  const name=morningName(p,c.subjectId),reason=(c.topic||c.topicForReason)?.details?.reason85,young=q84Young(p);
+ if(reason==='clarifyView')return q876ClarifyVoice(p.characterId,name);
  const why=reason==='compareResults'?(young?'占いの人たちの答えがちがうから、たしかめたい':'占い結果が割れているので、比べる材料を増やしたい'):reason==='checkSuspicion'?(young?'あやしいと思ってるから、たしかめたい':'疑っているので、色を確かめたい'):reason==='lookForFox'?(young?'きつねかどうか、たしかめたい':'狐を狙って調べたい'):(young?'この人のこと、はっきりさせたい':'この人への見方をはっきりさせたい');
  const proposals={joshua:`${name}を占ってほしいな。`,geode:`${name}を占ってみないかい？`,albert:`${name}の占いを提案する。`,momiji:`${name}を占ってくれよ！`,kaede:`${name}を占ってもらえたらと思う。`,francois:`${name}を占っていただけないかな。`,melbon:`${name}の占いをお願いしたいですね。`,milk:`${name}をうらなってほしいな！`,max:`${name}を占ってみるべきじゃないか。`,cortes:`${name}の占いをお願いしたく存じます。`,zaemon:`${name}を占ってはどうじゃ。`,yamato:`${name}を占う案を出そう。`,henry:`${name}を占ってもらってもいいかな。`,dominic:`${name}を占ってほしいぜ！`,pattino:`${name}、占ってみたらどう？`,makimura:`${name}を占ってみないか。`,rixis:`${name}を占って確かめたい。`,wanunu_iii:`${name}を、うらなってほしいぞ。`,naminami:`${name}を占ってみませんか？`};
  return (proposals[p.characterId]||proposals.joshua)+why+(p.characterId==='wanunu_iii'?'ぞ。':young?'んだ。':'。');

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.70</title>
+<title>個人用人狼アプリ v2.20.0-quality8.71</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.70">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.71">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9633,6 +9633,23 @@ function q870Contrast(p,c=null){
  if(!fact||c&&(!Array.isArray(c.summaryIds)||fact.subjectId!==c.subjectId||fact.refs.length!==c.summaryIds.length||fact.refs.some((id,i)=>id!==c.summaryIds[i])||!c.evidence.some(e=>JSON.stringify(e)===JSON.stringify(fact.report))))return null;
  return fact;
 }
+function q871AllowsQuestion(p,c,context,lookup){
+ const broad=e=>e?.command==='question'&&e.variant==='positionQuestion'&&e.replyTo==null&&
+   !(e.topicForReason||e.topic)?.details?.requestedRole85&&!(e.topic||e.topicForReason)?.details?.requestedRole85;
+ if(!broad(c))return true;
+ // Reply to a pending ‘who stands out?’ before asking the same person back.
+ return !(context.discussion?.questions||[]).some(q=>{
+  if(q.status!=='open'||q.recipientId!==p.id||q.day<context.day-1||q.day>context.day)return false;
+  const e=lookup(q.eventId);
+  return broad(e)&&e.day===q.day&&e.phase==='day'&&e.speakerId===c.recipientId&&
+    e.recipientId===p.id&&e.subjectId===p.id&&(e.visibility==null||e.visibility==='public');
+ });
+}
+function q871CurrentQuestionAllowed(p,c){
+ if(c.command!=='question'||c.variant!=='positionQuestion'||!(state.discussion?.questions||[]).some(q=>q.status==='open'&&q.recipientId===p.id))return true;
+ const rows=readPublicDiscussionLog().publicReplies;
+ return q871AllowsQuestion(p,c,state,id=>rows.get(id));
+}
 function q85Purpose(p,c){
  if(!q812EndorsementAllowed(p,c))return null;
  if(!q85Allowed(c))return null;
@@ -9816,7 +9833,7 @@ discussionCandidates=p=>{
   if(c)list.push(c);
  }
  list.push(...q85DivinationCandidates(p,pub,list));
- return list.filter(c=>!!q85Purpose(p,c)).map(c=>({...c,publicPurpose85:q85Purpose(p,c)}));
+ return list.filter(c=>!!q85Purpose(p,c)&&q871CurrentQuestionAllowed(p,c)).map(c=>({...c,publicPurpose85:q85Purpose(p,c)}));
 };
 function q844DivinationText(p,c){
  const d=(c.topic||c.topicForReason)?.details;if(!d?.quotedSplit844)return '';
@@ -9908,7 +9925,7 @@ discussionText=(p,c)=>{
 };
 const q85Commit=commitDiscussionSpeech;
 commitDiscussionSpeech=(p,c)=>{
- const intent=q85Purpose(p,c);if(!intent||!discussionText(p,c).trim())return null;
+ const intent=q85Purpose(p,c);if(!intent||!q871CurrentQuestionAllowed(p,c)||!discussionText(p,c).trim())return null;
  const event=q85Commit(p,c);if(!event)return null;
  event.publicPurpose85=intent;
  if(isStrategicDiscussionVillage()&&['wolf','madman','fox'].includes(p.role)){

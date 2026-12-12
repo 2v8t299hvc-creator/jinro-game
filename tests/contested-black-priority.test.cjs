@@ -26,3 +26,23 @@ test('do not use private, future, fake-vetted, wrong subject or tied-internally 
  for(const role of [{score:54},{score:60,status:'false'},{score:60,status:'broken'}])assert(!contested({id:4},ground,withBoard(undefined,{},{2:role}),2));
  assert(!contested({id:4},ground,withBoard(undefined,{people:P.map(p=>p.id===2?{id:2,alive:false,claimed:'seer'}:p)}),2));
 });
+test('actual village endorsement waits on a public comparable split unless other grounded behavior remains live',()=>{
+ const slice=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+ let pub=withBoard(),fresh=false,behaviorOpen=true;
+ const ctx={state:{day:2},buildSpeechPublicInformation:()=>pub,buildPublicExecutionEvaluation:()=>({keep:{active:false}}),
+   q4PolicyOf:e=>e.flow,hostile:p=>p.hostile,q812ExecutionFlowAllowed:()=>true,q842BlackGroundAllowed:()=>true,
+   q867ContestedBlack:contested,q858PublicGrayEvents:e=>e,grayCoreEvents:()=>[],
+   grayKnownEventIds:()=>new Set(),q827OpenGrayObservation:()=>behaviorOpen};
+ const ok=vm.runInNewContext(slice('function q887BlackAssentAllowed(','function q843PublicRetractionProof(')+';q812EndorsementAllowed',ctx);
+ const f={proposalKind:'black',domain:'execution',selection:'person',targets:[3],publicGrounds:ground};
+ const can=(command,flow=f,p={id:4})=>ok(p,{command,flow});
+ assert.equal(can('agree'),false);
+ for(const cmd of ['question','rebut','answer','propose'])assert(can(cmd));
+ assert(can('agree',f,{id:4,hostile:true}));
+ assert(can('agree',f,{id:1}));
+ const both={...f,publicGrounds:[...ground,{type:'publicBehaviorObservation',visibility:'public',snapshot:{kind:'repeatedDeferral',actorId:3}}]};
+ assert(can('agree',both));behaviorOpen=false;assert(!can('agree',both));
+ pub=withBoard([b,{...w,record:{...w.record,visibility:'private'}}]);assert(can('agree'));
+ pub=withBoard([b,w],{},{2:{score:44}});assert(can('agree'));
+ pub=withBoard([b,w],{confirmed:new Map([[1,'seer']])});assert(can('agree'));
+});

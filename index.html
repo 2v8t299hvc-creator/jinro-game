@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.86</title>
+<title>個人用人狼アプリ v2.20.0-quality8.87</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.86">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.87">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9705,13 +9705,29 @@ function q857GrayGroundAllowed(flow,events,known,context){
   return at<0||!q827OpenGrayObservation(row,publicEvents.slice(0,at+1),known,context,true)||q827OpenGrayObservation(row,publicEvents,known,context);
  });
 }
+// A black proposal remains discussable, but a comparable white is a reason
+// not to blindly endorse it. Only public reports and still-open public behavior count.
+function q887BlackAssentAllowed(p,c,flow,context=state){
+ if(c.command!=='agree'||flow?.proposalKind!=='black'||flow.selection!=='person'||flow.targets?.length!==1)return true;
+ const id=flow.targets[0],grounds=(flow.publicGrounds||[]).filter(e=>e?.visibility==='public');
+ const reports=grounds.filter(e=>e.type==='reportedResult'&&e.source?.collection==='seerResults'&&
+   e.source.snapshot?.targetId===id&&e.source.snapshot?.black===true&&Number.isInteger(e.source.index)&&e.source.index>=0);
+ if(!reports.length)return true;
+ const pub=buildSpeechPublicInformation();
+ if(!q867ContestedBlack(p,reports,pub,context.day))return true;
+ const behavior=grounds.filter(e=>e.type==='publicBehaviorObservation'&&e.snapshot?.actorId===id&&
+   ['unexplainedChange','repeatedDeferral'].includes(e.snapshot.kind));
+ if(!behavior.length)return false;
+ const current=q858PublicGrayEvents(grayCoreEvents(context)),known=grayKnownEventIds(p);
+ return behavior.some(e=>q827OpenGrayObservation(e.snapshot,current,known,context));
+}
 function q812EndorsementAllowed(p,c){
  const flow=q4PolicyOf(c);
  // Do not silence a question or rebuttal about an old proposal; stop only renewed endorsement.
  if(!['propose','agree'].includes(c.command)||flow?.domain!=='execution'||hostile(p))return true;
  const evaluation=buildPublicExecutionEvaluation(p);
  return q812ExecutionFlowAllowed(flow,evaluation.keep)&&
-   (flow.proposalKind!=='black'||q842BlackGroundAllowed(flow))&&
+   (flow.proposalKind!=='black'||q842BlackGroundAllowed(flow)&&q887BlackAssentAllowed(p,c,flow))&&
    (flow.proposalKind!=='grayEvidence'||q857GrayGroundAllowed(flow,grayCoreEvents(),grayKnownEventIds(p),state));
 }
 function q843PublicRetractionProof(p,original,publicRows,facts,context=state){

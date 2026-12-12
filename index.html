@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.79</title>
+<title>個人用人狼アプリ v2.20.0-quality8.80</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.79">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.80">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9024,6 +9024,32 @@ function q84GrayReason(p,row){
  candidUncertainty:`${actor}は聞かれて、まだ決められないと言っていた`
  }[row.kind];return reason||null;
 }
+// Keep the public observation intact: voice changes the reaction, not the evidence.
+const Q880_GRAY_REACTIONS={
+ kaede:['……そこは聞けてよかった。人柄の話とは分けて、覚えておくね。','……そこだけ、まだ腑に落ちないな。本人の話を聞けないかな。','……もう少し話してくれたら、僕にも見えてくるかも。'],
+ momiji:['そこはいいじゃないか！ 理由が聞けたのは大きいぞ。','ちょっと待った！ そのへん、もう一度聞かせてくれよ。','おーい、そこどう考えてる？ 俺にも聞かせてくれ！'],
+ melbon:['今のお話は、判断の材料にさせていただきますね。','その点だけ、もう少しお話しいただけますか？','よろしければ、今のお考えを伺いたいです。'],
+ milk:['ぼく、そこは分かったよ！','ぼく、そこだけまだ分かんない。なんでなの？','そのあとどう思ったの？ ぼくにも教えて。'],
+ wanunu_iii:['そこは、ぼくもわかったぞ。','そこが、ひっかかるぞ。もういちど話してほしいぞ。','ぼく、もうちょっとはなしをききたいぞ。'],
+ joshua:['その一点は納得したよ。ほかの話と一緒に考えたいね。','そこはまだ、僕の中でつながってないんだ。','今は決めるより、その人の言葉を聞きたいな。'],
+ geode:['なるほどねえ。今の話は心に留めておくよ。','そこが少し引っかかるねえ。急がないから、聞かせておくれ。','おや、まだ聞ける話がありそうだねえ。'],
+ albert:['判断材料は一つ増えた。以上だ。','この一点が未解決だ。本人の説明が欲しい。','材料が足りない。本人にもう一つ聞こう。'],
+ francois:['その答えは覚えておきたいね。ほかの話と並べて読むとわかりやすい。','僕が確かめたいのはそこだよ。最初の話から、一緒に見直さないかい？','今の気持ちだけでも言葉にしてくれると、こちらも考えやすいね。'],
+ max:['そこは評価するよ。発言全体でどう見えるかは、まだこれからだ。','僕なら、その一点を確認してから見方を決めるね。','今は判断を保留かな。その人の続きが聞きたいよ。'],
+ cortes:['その説明には筋があります。立場の判断とは分けます。','疑問はその点です。判断を進めるには説明が必要ですね。','当人の言葉をもう少し待ちます。結論はそのあとです。'],
+ zaemon:['うむ、今の話は余も覚えておくぞ。','余はそこが気になる。訳があるなら、聞かせてみよ。','余はまだ聞いてみたい。どう考えておる？'],
+ yamato:['そこは筋が通っておる。拙者も覚えておこう。','そこだけは腑に落ちぬ。訳を聞かせてくれぬか。','拙者、もう一言聞いてから決めたい。'],
+ henry:['……僕、そこは分かった。聞けてよかったよ。','……違っていたらごめん。でも、そこだけもう一度聞きたい。','僕……もう少し聞けたら、自分でも考えられそう。'],
+ dominic:['そこは認めるぜ。答えが聞けたのは収穫だ。','俺が引っかかってんのはそこだ。理由、あんだろ？','まだ決めねえよ。先に本人の話を聞こうぜ。'],
+ pattino:['そっか。そこが分かるだけでも、俺は聞けてよかったな。','んー、俺はそこだけ気になるな。何があったんだ？','俺も、もうちょっと聞いてから考えたいな。'],
+ makimura:['そこは話がつながってると思う。次の判断にも使えそうだ。','そこは今の話だけで片づけたくない。もう一度聞いてみたい。','まだ材料が足りないな。もう少し考えを聞かせてほしい。'],
+ rixis:['その発言は判断材料に入れておく。','その一点がまだつながらない。どの発言を見てそう考えた？','もう少し聞いて、ほかの発言と並べてみたい。'],
+ naminami:['今のところ、ワタシも分かりました！ あとで見返したいです。','ワタシ、そこが気になります。理由を教えてもらえませんか？','ワタシ、話の続きが気になります！ もう少し聞きたいです。']
+};
+function q880GrayReaction(p,direction){
+ const lines=Q880_GRAY_REACTIONS[p.characterId]||Q880_GRAY_REACTIONS.joshua;
+ return lines[direction==='affirm'?0:direction==='deny'?1:2];
+}
 function q84BoardText(p,s){
  if(!s.countsKnown)return null;
  // Numbers are upper bounds / the existing attack-every-night estimate, never true remaining roles.
@@ -9453,7 +9479,7 @@ discussionText=(p,c)=>{
  }
  if(c.topic?.variant==='grayBehavior'){
   const row=q84Evidence(c).find(e=>e.type==='publicBehaviorObservation')?.snapshot,reason=row&&q84GrayReason(p,row);if(!reason)return '';
-  return reason+'。'+(row.interpretation.direction==='affirm'?(q84Young(p)?'ぼく、その話はいいと思う。':'この説明は納得できる。'):row.interpretation.direction==='deny'?(q84Young(p)?'ぼく、そこが気になる。':'その点を疑っている。'):'この人の考えを、もう少し聞きたい。');
+  return reason+'。'+q880GrayReaction(p,row.interpretation.direction);
  }
  return q84PreviousText(p,c);
 };
@@ -10104,6 +10130,10 @@ discussionText=(p,c)=>{
  // Current-view questions address the respondent; the answer's opinion is about topicForReason.targetId.
  if(c.variant==='positionAnswer'&&c.topicForReason?.targetId!=null)return q85Text(p,{...c,subjectId:c.topicForReason.targetId});
  if((t?.details?.assessment)?.kind==='appropriateAnswer')return q84AssessmentText(p,t.details.assessment)||'';
+ if(c.command==='trust'&&!c.replyTo&&t?.variant==='grayBehavior'){
+  const reason=q84Reason(p,c);
+  if(reason)return reason.replace(/。$/,'')+'。'+q874TrustVoice(p.characterId,morningName(p,c.subjectId));
+ }
  if(c.command==='trust'&&!c.replyTo){
   const name=morningName(p,c.subjectId),reason=q84Reason(p,c);
   return q874TrustVoice(p.characterId,name)+(reason?reason.replace(/。$/,'')+'。':'');

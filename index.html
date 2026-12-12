@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.65</title>
+<title>個人用人狼アプリ v2.20.0-quality8.66</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.65">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.66">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -2974,6 +2974,15 @@ function ownWolfBlackSources(targetId,attack){
     attack.knownWolves.has(row.record.seerId)&&attack.context.people.some(p=>p.id===row.record.seerId&&p.alive&&p.claimed==='seer')&&
     !attack.context.broken.has(row.record.seerId)).map(row=>row.record.seerId))];
 }
+// Only the pack's own failed attack and the current public board enter this tie-break.
+function q866WolfRetryPlan(primary,allowed,memory,publicNoGuard,publicRole){
+ const unchanged={probability:primary?.challengeProbability??0,alternatives:[]};
+ if(!primary||memory?.lastAttackWasPeace!==true||memory.lastAttackTarget!==primary.targetId||
+   (publicNoGuard&&publicRole&&publicRole!=='fox'))return unchanged;
+ const alternatives=allowed.filter(c=>c.targetId!==primary.targetId&&!c.ownBlackSources.length&&
+   c.catPenalty===0&&c.strategyScore>=primary.strategyScore-WOLF_ATTACK_WEIGHTS.middleWindow).map(c=>c.targetId);
+ return alternatives.length?{probability:Math.max(.02,primary.challengeProbability*.5),alternatives}:unchanged;
+}
 function buildStrategicWolfAttack(){
   const attack=wolfAttackPublicContext(),baseline=buildWolfAttackEvaluation(attack);
   const knight=buildKnightSurvivalModel(attack),concentrations=wolfSeerGuardConcentrations(attack);
@@ -3012,7 +3021,8 @@ function buildStrategicWolfAttack(){
   const T=primary?clamp(primary.threat/100,0,1):0;
   const prior=knight.count/Math.max(1,knight.fixed.length+knight.unknown.length);
   const H=hunts.length?clamp(Math.max(...hunts.map(c=>c.knightProbability*(1-c.execution.score)))/Math.max(.1,prior),0,1):0;
-  const P=primary?.challengeProbability??0;
+  const retry=q866WolfRetryPlan(primary,allowed,state.wolfAI,attack.noGuard,attack.knownRoles.get(primary?.targetId));
+  const P=retry.probability;
   const scores={credit:60*C+20*(1-T)+20*(1-P),challenge:40*T+35*H+25*P};
   const stored=state.wolfAI?.strategy;
   const previous=stored?.schemaVersion===WOLF_STRATEGY_VERSION?stored:null;
@@ -3033,7 +3043,7 @@ function buildStrategicWolfAttack(){
     knight:{count:knight.count,survival:knight.survival,livingUnknown:knight.livingUnknown,deadUnknown:knight.deadUnknown,
       candidates:[...knight.fixed.map(p=>({id:p.id,alive:p.alive,confirmed:true})),...knight.unknown],probabilities:knight.probabilities},
     concentrations,candidates,allowedTargetIds:allowed.map(c=>c.targetId),huntTargetIds:hunts.map(c=>c.targetId),
-    primarySeerId:primary?.targetId??null,challengeProbability:P,emergencyOwnBlack:!safe.length&&!!candidates.length};
+    primarySeerId:primary?.targetId??null,challengeProbability:P,retryAlternativeIds:retry.alternatives,emergencyOwnBlack:!safe.length&&!!candidates.length};
 }
 function chooseStrategicWolfAttack(){
   const old=state.wolfAI?.attackDecision;
@@ -3047,6 +3057,7 @@ function chooseStrategicWolfAttack(){
   if(e.strategy.route==='challenge'&&primary){
     if(Math.random()<e.challengeProbability){pool=allowed.filter(c=>c.targetId===primary.targetId);action='seerChallenge';}
     else if(e.huntTargetIds.length){pool=allowed.filter(c=>e.huntTargetIds.includes(c.targetId));action='knightHunt';}
+    else if(e.retryAlternativeIds?.length)pool=allowed.filter(c=>e.retryAlternativeIds.includes(c.targetId));
   }else if(e.strategy.route==='credit'){
     const creditPool=allowed.filter(c=>byId(c.targetId).claimed!=='seer');
     if(creditPool.length)pool=creditPool;

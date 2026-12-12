@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.81</title>
+<title>個人用人狼アプリ v2.20.0-quality8.82</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.81">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.82">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -2779,11 +2779,13 @@ function preferredSeerTargets(observer,targets,results,confirmed=getPublicConfir
   const best=Math.min(...pool.map(tier));
   return pool.filter(p=>tier(p)===best);
 }
-function q851SplitDivinationTargets(seerId,results,context){
+function q851SplitDivinationTargets(seerId,results,context,includeRecentDead=false){
  const seen=new Set(results.map(r=>r.target??r.targetId));
  // Only a fresh, living, publicly unresolved person. No hidden roles or another seer's unpublished result.
  const rows=context.people.filter(p=>p.alive&&p.id!==seerId&&!p.claimed&&!seen.has(p.id)&&!context.confirmed.has(p.id)).flatMap(p=>{
-  const {rows,open,pair}=q844DivinationContext(context,p.id,context.day);
+  const {rows,open,pair}=q844DivinationContext(context,p.id,context.day,includeRecentDead);
+  // An archived split still matters if a rival is alive and can respond.
+  if(includeRecentDead&&pair&&!pair.some(x=>context.people.some(q=>q.id===x.record.seerId&&q.alive)))return [];
   if(!open.includes(seerId)||!pair||pair.some(x=>x.record.day<context.day-1)||
     rows.some(x=>publiclyKnownRoleFor(x.record.seerId,context.confirmed)==='seer'))return [];
   return [{id:p.id,recent:Math.max(...pair.map(x=>x.record.day)),preceding:Math.min(...pair.map(x=>x.record.day))}];
@@ -2819,6 +2821,11 @@ function autoSeerTarget(p,results){
   if(alive.filter(x=>x.id!==p.id&&x.claimed==='seer').length>=2){
    const ids=q851SplitDivinationTargets(p.id,results,{...publicFacts,day:state.day});
    if(ids.length)return randomChoice(alive.filter(x=>ids.includes(x.id)));
+  }
+  const rival=publicFacts.people.filter(x=>x.id!==p.id&&x.claimed==='seer'&&!publicFacts.broken.has(x.id));
+  if(rival.some(x=>x.alive)&&rival.some(x=>!x.alive)){
+   const archived=q851SplitDivinationTargets(p.id,results,{...publicFacts,day:state.day},true);
+   if(archived.length)return randomChoice(alive.filter(x=>archived.includes(x.id)));
   }
   // A broken claim never covers someone. An unbroken published result still
   // counts even if its author has since died; nothing is erased from the log.
@@ -9871,7 +9878,7 @@ function q85DivinationCandidates(p,pub,base){
  const canReadArchive=pub.context.people.some(x=>!x.alive&&x.claimed==='seer'&&!pub.context.broken.has(x.id));
  for(const target of pub.context.people.filter(x=>x.alive&&x.id!==p.id&&!x.claimed&&!pub.context.confirmed.has(x.id))){
   const live=q844DivinationContext(pub.context,target.id,state.day);
-  // For daytime discussion only, losing the speaker does not erase a recent
+  // When making a daytime suggestion, losing the speaker does not erase a recent
   // result already spoken aloud. The request itself still goes to the living.
   const archived=!canReadArchive||live.pair?null:q844DivinationContext(pub.context,target.id,state.day,true);
   const fromRecord=!!archived?.pair&&archived.pair.some(r=>r.record.day>=state.day-1);

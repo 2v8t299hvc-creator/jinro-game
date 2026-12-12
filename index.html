@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.63</title>
+<title>個人用人狼アプリ v2.20.0-quality8.64</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.63">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.64">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9345,13 +9345,22 @@ function q812EndorsementAllowed(p,c){
 }
 function q843PublicRetractionProof(p,original,publicRows,facts,context=state){
  if(!p.alive||p.isSelf||hostile(p)||context.phase!=='day'||context.winner||
-   original?.command!=='propose'||original.speakerId!==p.id||original.day!==context.day||publicRows.get(original.id)!==original)return null;
+   !['propose','agree'].includes(original?.command)||original.speakerId!==p.id||original.day!==context.day||publicRows.get(original.id)!==original)return null;
  const flow=q4PolicyOf(original),targetId=flow?.targets?.[0];
  if(flow?.domain!=='execution'||flow.proposalKind!=='black'||flow.selection!=='person'||flow.targets.length!==1||
    targetId===p.id||!context.players.some(x=>x.id===targetId&&x.alive))return null;
  const black=flow.publicGrounds?.find(e=>e.type==='reportedResult'&&e.visibility==='public'&&
   e.source?.collection==='seerResults'&&e.source.snapshot?.targetId===targetId&&e.source.snapshot.black===true);
  if(!black||!discussionEvidenceValid([black]))return null;
+ if(original.command==='agree'){
+  const source=publicRows.get(original.replyTo),proposed=q4PolicyOf(source);
+  if(!source||source.command!=='propose'||source.speakerId===p.id||source.day!==original.day||
+    proposed?.domain!=='execution'||proposed.proposalKind!=='black'||proposed.selection!=='person'||
+    proposed.targets?.length!==1||proposed.targets[0]!==targetId||
+    !proposed.publicGrounds?.some(e=>e.type===black.type&&e.visibility==='public'&&e.source?.collection==='seerResults'&&
+      e.source.index===black.source.index&&e.source.snapshot?.seerId===black.source.snapshot.seerId&&
+      e.source.snapshot?.targetId===targetId&&e.source.snapshot?.black===true&&e.source.snapshot?.day===black.source.snapshot.day&&discussionEvidenceValid([e])))return null;
+ }
  const prior=context.deliberation?.boards?.[flow.boardId]?.facts;
  if(!prior)return null;
  // One public change of mind per speaker and target each day, even if the same black is proposed again.
@@ -9379,7 +9388,7 @@ function q843PublicRetractionProof(p,original,publicRows,facts,context=state){
 }
 function q843RetractionCandidate(p){
  if(!p.alive||p.isSelf||hostile(p))return null;
- const own=(state.discussion?.events||[]).filter(e=>e.day===state.day&&e.speakerId===p.id&&e.command==='propose'&&q4PolicyOf(e)?.proposalKind==='black');
+ const own=(state.discussion?.events||[]).filter(e=>e.day===state.day&&e.speakerId===p.id&&['propose','agree'].includes(e.command)&&q4PolicyOf(e)?.proposalKind==='black');
  if(!own.length)return null;
  const pub=readPublicDiscussionLog().publicReplies,facts=q842FreshBlackFacts();
  for(const old of own.slice().reverse()){
@@ -9395,6 +9404,7 @@ function q843RetractionText(p,c){
  const grounded=q843PublicRetractionProof(p,old,pub,q842FreshBlackFacts());
  if(!grounded||grounded.targetId!==c.subjectId||!c.evidence?.some(x=>
    x.type===grounded.proof.type&&JSON.stringify(x)===JSON.stringify(grounded.proof)&&discussionEvidenceValid([x])))return '';
+ if(old.command==='agree')return q864AssentRevisionVoice(p,grounded);
  if(grounded.proof.type==='publicBreakdown'){
   const t=q4Name(p,grounded.targetId),a=q4Name(p,grounded.proof.snapshot.playerId);
   switch(p.characterId){
@@ -9412,6 +9422,33 @@ function q843RetractionText(p,c){
   case 'melbon':return `先ほどの${t}への処刑案は取り下げます。${a}が真だと分かった以上、あの白を踏まえて考え直したいですね。`;
   case 'wanunu_iii':return `${t}をつるっていったの、いったんやめるぞ。${a}がほんもので、しろをだしてたんだ。`;
   default:return `${t}を黒で吊る案は取り下げるよ。真と分かった${a}の白を、もう一度ちゃんと考えたい。`;
+ }
+}
+function q864AssentRevisionVoice(p,{targetId,proof}){
+ const t=q4Name(p,targetId),broken=proof.type==='publicBreakdown';
+ const a=q4Name(p,broken?proof.snapshot.playerId:proof.source.snapshot.seerId);
+ const why=broken?`${a}の黒は根拠にできない`:`${a}が真と分かって、白を出している`;
+ switch(p.characterId){
+  case 'kaede':return `……僕も${t}吊りに賛成したけど、${why}よね。いったん考え直したいな。`;
+  case 'momiji':return `${t}吊りに乗ったの、取り消す。今は${why}。さっきと同じ理由じゃ押せないだろ。`;
+  case 'melbon':return `${why}以上、${t}さんの処刑案への賛成は撤回します。今ある根拠で考え直しましょう。`;
+  case 'milk':return `ぼくも${t}をつるほうにうなずいたけど、${broken?`${a}のうらない、つじつまが合わなかった`:`${a}がほんもので、しろを出してた`}んだね。いったん待っていい？`;
+  case 'wanunu_iii':return `${t}をつるのにさんせいしたけど、取り消すぞ。${broken?`${a}の黒はあてにできない`:`${a}がほんもので、しろを出してた`}んだ。`;
+  case 'joshua':return `僕の賛成も取り消すよ。${why}んだ。${t}吊りは前とは違う話になる。`;
+  case 'geode':return `俺も${t}吊りでいいって言ったけどね。${why}なら、あの話はいったん置こうじゃないか。`;
+  case 'albert':return `根拠が変わった。${why}なら、${t}を吊る案にはもう賛成しない。`;
+  case 'francois':return `私も${t}を吊る案には賛成していたね。だが、${why}というのなら、同じ答えにこだわる理由もないよ。`;
+  case 'max':return `整理し直そうか。${why}。それなら僕は${t}の処刑案への賛成を取り消すよ。`;
+  case 'cortes':return `${t}さんを処刑する案に同意したことは訂正します。${why}なら、あの同意は成り立ちません。`;
+  case 'zaemon':return `余も${t}を吊る話に賛同したが、${why}とあらば話は別だ。いったん退けよう。`;
+  case 'yamato':return `${t}吊りに賛成した拙者の言は撤回する。${why}以上、同じ論で押す道理はあるまい。`;
+  case 'henry':return `僕も${t}吊りに賛成したんだけど……。${why}なら、うなずいたままじゃいけないよね。`;
+  case 'dominic':return `さっき${t}吊りに乗ったのは俺だ。${why}ってんなら、その賛成は取り消すぜ。`;
+  case 'pattino':return `あー、俺も${t}吊りに乗ったけど、${why}んだよな。じゃあ今のはナシで。`;
+  case 'makimura':return `俺が賛成したのは、あの根拠での${t}吊りだ。${why}なら、話は切り分けよう。賛成は取り消す。`;
+  case 'rixis':return `俺は${t}吊りに賛成した。それは前の話だ。${why}なら、いま出てる情報で見直す。`;
+  case 'naminami':return `${t}さんの処刑案に賛成したのはワタシもです。${why}なら、一度賛成を取り消して考えませんか？`;
+  default:return `${t}吊りへの賛成は取り消すよ。${why}から、今ある情報で考え直したい。`;
  }
 }
 function q85Purpose(p,c){

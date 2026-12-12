@@ -54,3 +54,32 @@ test('a newly broken source retracts only the old argument, not the target’s a
    t=>t.map.set('D8',{id:'D8',day:2,speakerId:4,subjectId:3,variant:'changedBlack843'})
  ]){const t=scene();broken(t);change(t);assert.equal(t.pick(),null,String(change));}
 });
+function assent(){
+ const s=scene();
+ s.old.command='agree';s.old.replyTo='D6';
+ const source={...s.old, id:'D6',speakerId:1,command:'propose',replyTo:null,flow:{...s.old.flow,publicGrounds:[s.oldBlack]}};
+ s.map.set(source.id,source);
+ return {...s,source};
+}
+test('only public agreement with the same named black execution argument can be revised',()=>{
+ assert.equal(assent().pick()?.targetId,3);
+ for(const change of [
+  s=>s.map.delete('D6'),s=>s.old.replyTo='other',s=>s.source.command='question',
+  s=>s.source.speakerId=s.p.id,s=>s.source.day--,s=>s.source.flow.targets=[2],
+  s=>s.source.flow.selection='group',s=>s.source.flow.proposalKind='grayEvidence',
+  s=>s.source.flow.publicGrounds=[],s=>s.source.flow.publicGrounds=[{...s.oldBlack,visibility:'private'}],
+  s=>s.facts.confirmed.clear(),s=>s.old.command='rebut',
+  s=>s.map.set('D8',{day:2,speakerId:4,subjectId:3,variant:'changedBlack843'})
+ ]){const s=assent();change(s);assert.equal(s.pick(),null,String(change));}
+});
+test('all nineteen characters acknowledge their assent and distinguish credibility from innocence',()=>{
+ const ids=['kaede','momiji','melbon','milk','wanunu_iii','joshua','geode','albert','francois','max','cortes','zaemon','yamato','henry','dominic','pattino','makimura','rixis','naminami'];
+ for(const broken of [false,true]){
+  const s=assent();
+  if(broken){s.context.deliberation.boards.x.facts.brokenIds=[];s.facts.verdicts.clear();s.facts.broken.set(1,['公開判定の食い違い']);}
+  const proof=s.pick().proof,c={topic:{details:{priorId:'D7'}},subjectId:3,evidence:[proof]};
+  const messages=ids.map(characterId=>s.text({...s.p,characterId},c));
+  assert.equal(new Set(messages).size,19);
+  for(const m of messages){assert.match(m,broken?/占いA/:/占いB/);assert.match(m,/候補C/);assert.match(m,/賛成|さんせい|賛同|同意|乗った|うなず|でいいって/);assert.doesNotMatch(m,/LW|最後|村人|妖狐|無実/);if(broken)assert.doesNotMatch(m,/白|しろ/);}
+ }
+});

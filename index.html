@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.90</title>
+<title>個人用人狼アプリ v2.20.0-quality8.91</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.90">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.91">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -7555,9 +7555,21 @@ function q827OpenGrayObservation(row,events,known,context,legacyDeferralIds=fals
  if(row.kind!=='unexplainedChange')return true;
  const reversal=sources.at(-1),position=discussionProposition(reversal,context),prior=new Set(sources.flatMap(grayMaterialRoots));
  return !events.slice(events.indexOf(reversal)+1).some(e=>{
-  if(!visible(e)||e.speakerId!==row.actorId||e.subjectId!==row.targetId||!['suspect','trust','propose','agree','rebut','defend','answer'].includes(e.command)||!graySpecificReason(e))return false;
+  if(!visible(e)||e.speakerId!==row.actorId||e.subjectId!==row.targetId||!['suspect','trust','propose','agree','rebut','defend','answer'].includes(e.command))return false;
+  const [grounded]=q858PublicGrayEvents([e]);
+  if(!graySpecificReason(grounded)||!grayMaterialRoots(grounded).some(key=>!prior.has(key)))return false;
   const p=discussionProposition(e,context);
-  return p.issue===position.issue&&p.role===position.role&&p.direction===position.direction&&grayMaterialRoots(e).some(key=>!prior.has(key));
+  if(p.issue!==position.issue||p.role!==position.role)return false;
+  if(p.direction===position.direction)return true;
+  // An explicit answer that revises the unexplained statement settles that question too.
+  if(e.command!=='answer'||e.originEventId!==reversal.id||
+    ({affirm:'deny',deny:'affirm',execute:'keep',keep:'execute'})[position.direction]!==p.direction)return false;
+  const q=events.find(x=>x.id===e.replyTo);
+  const index=events.indexOf(q);
+  if(!visible(q)||q.command!=='question'||index<=events.indexOf(reversal)||index>=events.indexOf(e))return false;
+  const request=discussionQuestionRequest(q,context);
+  return request?.kind==='reason'&&request.aboutStatementId===reversal.id&&request.respondentId===row.actorId&&
+   request.subjectId===row.targetId&&request.issue===position.issue&&request.role===position.role;
  });
 }
 const quality2EvidenceValid=discussionEvidenceValid;

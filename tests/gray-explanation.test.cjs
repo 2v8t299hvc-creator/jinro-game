@@ -193,3 +193,17 @@ test('a public answer to another asker of the same statement resolves the shared
  assert.equal(openHolds([scoped,ha,b,hb,same,duplicate],[ha,hb]),true);
  assert.equal(openHolds([scoped,ha,b,hb,duplicate], [ha,hb]),true);
 });
+
+test('an explicit public answer can withdraw the unexplained reversal without erasing the history',()=>{
+ const q=e(15,{speakerId:5,command:'question',replyTo:2,questionRequest:{kind:'reason',aboutStatementId:2,respondentId:2,subjectId:3,issue:'wolf',role:null}});
+ const answer={...later,originEventId:2,replyTo:15,proposition:{...later.proposition,direction:'deny'}};
+ const events=[before,reversal,q,answer], known=new Set(events.map(x=>x.id));
+ const saved=JSON.stringify(events);
+ assert.equal(run(events,known),false);
+ assert.equal(JSON.stringify(events),saved);
+ for(const patch of [{originEventId:1},{replyTo:1},{privateReason:true},{roots:['old']},{visibility:'private'}])
+  assert.equal(run([before,reversal,q,{...answer,...patch}],known),true);
+ for(const patch of [{visibility:'private'},{questionRequest:{...q.questionRequest,aboutStatementId:1}},
+  {questionRequest:{...q.questionRequest,issue:'fox'}}])assert.equal(run([before,reversal,{...q,...patch},answer],known),true);
+ assert.equal(run(events,new Set([1,2,3])),true);
+});

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.87</title>
+<title>個人用人狼アプリ v2.20.0-quality8.88</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.87">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.88">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9138,6 +9138,47 @@ function q845GuardText(p,f,facts){
   default:return medium?`${name}を護衛して、明日の霊媒結果を聞きたい。`:`${name}を護衛する手もあるね。明日も村の議論をまとめてもらいたい。`;
  }
 }
+// Scope is the public proposal, never the private protector or the true seer.
+function q888SeerGuardSubject(p,f,b,name){
+ if(f?.domain!=='guard'||f.action!=='guardSeer'||!b||!Array.isArray(f.targets)||!f.targets.length)return null;
+ const live=id=>b.livingIds.includes(id)&&!b.brokenIds.includes(id)&&b.claims.some(x=>x.id===id&&x.role==='seer');
+ if(!f.targets.every(live))return null;
+ if(f.selection==='pool'){
+  // A narrower pool keeps the already-named alternatives, rather than widening the plan.
+  if(b.claims.some(x=>x.role==='seer'&&live(x.id)&&!f.targets.includes(x.id)))return null;
+  return {pool:true,who:null};
+ }
+ if(f.selection!=='person'||f.targets.length!==1)return null;
+ const id=f.targets[0],who=name(id);
+ return who?{pool:false,who,self:id===p.id}:null;
+}
+function q888SeerGuardVoice(id,{pool,who}){
+ const protect=pool?'占いを名乗った人の中から守る先を選ぶ':who+'を守る';
+ const short=pool?'占いCOを護衛の候補にする':who+'の護衛を優先する';
+ const soft=pool?'うらないって言った人の中から、まもる人をえらぶ':who+'をまもる';
+ const lines={
+  joshua:`明日も占い結果を聞きたいし、今夜は${protect}のがいいと思うよ。`,
+  geode:`占いの話、もう一晩分は聞きたいねえ。${protect}ってのはどうだい？`,
+  albert:`次の占い結果が要る。今夜は${short}案を推す。`,
+  momiji:`次の占い、聞いてから考えたいぞ！ 今夜は${protect}のはどうだ？`,
+  kaede:`……まだ占いの続きを聞きたいな。今夜は${protect}の、どうかな。`,
+  francois:`今夜は${protect}手もあるね。明日、占いの材料がひとつでも増えるといいな。`,
+  melbon:`明日も占い結果をうかがいたいので、${short}案をご検討いただけますか。`,
+  milk:`あしたのうらないも聞きたいな。こんやは、${soft}のはどう？`,
+  max:`僕は今夜、${short}案がいいと思う。次の判定も見ておきたいからね。`,
+  cortes:`明日の占い結果を聞けるよう、今夜は${short}方針を提案いたします。`,
+  zaemon:`占いの続きを聞かずに終わるのは惜しいのう。今宵は${protect}手はどうじゃ。`,
+  yamato:`拙者は、${short}案を出したい。次の占い結果は、明日の判断に要る。`,
+  henry:`あの……明日の占いも聞きたいし、${protect}ほうがいいかなって、僕は思うんだ。`,
+  dominic:`今夜は${protect}のを推すぜ。占いの続き、明日も聞きてえからな！`,
+  pattino:`次の占いも見たいじゃん？ 今夜は${protect}の、アリじゃない？`,
+  makimura:`今夜は${short}のを提案するよ。次の結果を聞いてから判断したい。`,
+  rixis:`明日も占い結果を比較できるようにしたい。今夜は${short}案を出すよ。`,
+  wanunu_iii:`あした、うらないのつづきが聞きたいぞ。こんやは${soft}のはどうだ？`,
+  naminami:`ワタシ、明日の占い結果も聞きたいです！ 今夜は${short}のはいかがですか？`
+ };
+ return lines[id]||lines.joshua;
+}
 const q84PreviousFlow=q4FlowSentence;
 q4FlowSentence=(p,f)=>{
  if(!['guardSeer','guardOther'].includes(f.action))return q84PreviousFlow(p,f);
@@ -9572,6 +9613,10 @@ discussionText=(p,c)=>{
    return q84PreviousText(p,c);
   }
   const change=t?.details?.policyChange,lead=change?(q84Young(p)?'話を聞いて、考えを変えた。':change.reason+'、'):'';
+  if(c.command==='propose'&&flow.domain==='guard'&&flow.action==='guardSeer'){
+   const guard=q888SeerGuardSubject(p,flow,q4State().boards[flow.boardId]?.facts,id=>morningName(p,id));
+   if(guard&&!guard.self)return lead+q888SeerGuardVoice(p.characterId,guard);
+  }
   return (c.command==='agree'?(Q8_AGREE[p.characterId]||Q8_AGREE.joshua):c.command==='rebut'?conversationFill(conversationVoice(p).rebut,{to:morningName(p,c.recipientId)}):'')+lead+q4FlowSentence(p,flow);
  }
  if(['suspect','trust'].includes(c.command)||c.variant==='positionAnswer'){

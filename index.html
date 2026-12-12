@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.83</title>
+<title>個人用人狼アプリ v2.20.0-quality8.84</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.83">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.84">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9447,6 +9447,56 @@ function q84Plan(p,c){
  if(c.command==='suspect'||c.command==='trust')return {...plan,purpose:c.command==='suspect'?'expressSuspicion':'expressTrust'};
  return {...plan,purpose:({question:'ask',answer:'answer',rebut:'challenge',defend:'defend',agree:'support',propose:'proposeAction',hold:'deferResponse'})[c.command]||'respond'};
 }
+// Name the common public proposal, not a verdict, secret role, or a stronger commitment.
+function q884AssentPart(p,c,flow,source,day,name){
+ if(c.command!=='agree'||!source||source.id!==c.replyTo||source.day!==day||source.phase!=='day'||
+   (source.visibility!=null&&source.visibility!=='public')||source.command!=='propose'||source.speakerId===p.id||
+   source.speakerId!==c.recipientId||!c.evidence?.some(e=>e.type==='discussionStatement'&&e.visibility==='public'&&e.eventId===source.id))return '';
+ const prior=q4PolicyOf(source);
+ if(!flow||!prior||flow.day!==day||prior.day!==day||flow.domain!==prior.domain||flow.action!==prior.action||
+   flow.selection!==prior.selection||flow.role!==prior.role||![flow,prior].every(f=>Array.isArray(f.targets)&&f.targets.every(Number.isInteger)))return '';
+ const young=['milk','wanunu_iii'].includes(p.characterId);
+ const specific=flow.selection==='person';
+ if(specific&&(flow.targets.length!==1||prior.targets.length!==1||flow.targets[0]!==prior.targets[0]||flow.targets[0]===p.id))return '';
+ if(!specific&&flow.selection!=='pool')return '';
+ const target=specific?name(flow.targets[0]):'';
+ if(specific&&!target)return '';
+ if(flow.domain==='guard'){
+   if(flow.action==='guardSeer')return specific?target+(young?'を守る候補にするところ':'を護衛候補に入れる案'):(young?'うらないを名のった人から守る先を考えるところ':'占いCOの中から護衛先を考える案');
+   if(flow.action==='guardOther'&&specific)return target+(young?'も守る候補にするところ':'も護衛候補に入れる案');
+ }
+ if(flow.domain==='execution'){
+   if(!specific&&flow.action==='mediumRoll'&&flow.completeRoll===prior.completeRoll)return young?'れいばいを名のった人をどの順でつるか考える案':'霊媒COを順に吊るか検討する案';
+   if(!specific&&flow.action==='catRun')return young?'ねこを名のった人をつる候補にするところ':'猫COから処刑候補を考える案';
+   if(!specific&&flow.action==='seerCompare')return young?'うらないのこたえを見比べて、つる候補を考える案':'占いCOの結果を比べて処刑候補を考える案';
+   if(specific&&flow.action==='broken'&&flow.proposalKind!=='black'&&prior.proposalKind!=='black')return target+(young?'をつる候補にするところ':'を処刑候補に入れる案');
+ }
+ return '';
+}
+function q884AssentVoice(id,part){
+ const lines={
+  joshua:`僕も、${part}には賛成だよ。まずはそこから話そう。`,
+  geode:`${part}か。俺も、そこから考えるのがいいと思うねえ。`,
+  albert:`${part}には異論はない。今、同意するのはそこだ。`,
+  momiji:`${part}なら俺も乗るぞ！　決めるのは、その先の話まで聞いてからだ。`,
+  kaede:`……${part}なら、僕もいいと思う。まだそれ以上は決めなくていいよね。`,
+  francois:`${part}か。その方向なら、私にも賛成できるよ。`,
+  melbon:`私も、${part}には賛成です。まずはその線でお話を伺いたいですね。`,
+  milk:`ぼくも${part}、いいと思う！　決めるのは、よく話してからね。`,
+  max:`${part}なら僕も賛成だね。そこは同じ考えだよ。`,
+  cortes:`${part}については異存ございません。結論は議論のあとでよろしいかと。`,
+  zaemon:`${part}には余も同意するぞ。まずはその話を続けようではないか。`,
+  yamato:`拙者も${part}には賛同いたす。いま決まったとまでは考えぬ。`,
+  henry:`あの……${part}には、僕も賛成。そこからなら一緒に考えられると思う。`,
+  dominic:`${part}なら、俺もいいと思うぜ。いきなり決まりってわけじゃねえしな。`,
+  pattino:`${part}、俺もアリだと思うよ。そこから話してこーよ。`,
+  makimura:`俺も${part}には賛成。結論まで同じかは、これからだな。`,
+  rixis:`${part}には賛成だよ。同じなのはまずその方針だね。`,
+  wanunu_iii:`ぼくも${part}、いいと思うぞ。ちゃんと話してから決めるぞ。`,
+  naminami:`${part}には、ワタシも賛成です！　そこを出発点にしませんか？`
+ };
+ return lines[id]||lines.joshua;
+}
 // Voice only: name the part of today's public gray proposal that actually overlaps.
 function q859GrayAssent(p,c,flow,source,day,name){
  if(c.command!=='agree'||!source||source.id!==c.replyTo||source.day!==day||source.phase!=='day'||
@@ -9500,7 +9550,9 @@ discussionText=(p,c)=>{
   if(c.command==='agree'){
    const note=flow.domain==='execution'&&flow.action==='gray'?q859GrayAssent(p,c,flow,readPublicDiscussionLog().publicReplies.get(c.replyTo),state.day,
     id=>byId(id)?.alive?morningName(p,id):''):'';
-   return note||q84PreviousText(p,c);
+   if(note)return note;
+   const part=q884AssentPart(p,c,flow,readPublicDiscussionLog().publicReplies.get(c.replyTo),state.day,id=>byId(id)?.alive?morningName(p,id):'');
+   return part?q884AssentVoice(p.characterId,part):q84PreviousText(p,c);
   }
   const compared=t?.details?.comparedPolicyIds;if(compared){const events=compared.map(q84Event);if(events.some(e=>!e)||classifyDiscussionRelation(events[0],events[1])!=='rebut')return '';const label=e=>{const f=q4PolicyOf(e);return f.selection==='person'?f.targets.map(id=>morningName(p,id)).join('・')+'を吊る案':({gray:'グレーから吊る案',mediumRoll:'霊媒を順に吊る案',catRun:'猫候補から吊る案',seerCompare:'占い候補から吊る案',broken:'破綻したCO者を吊る案'})[f.action]||'処刑案';};return `${morningName(p,events[0].speakerId)}は${label(events[0])}、${morningName(p,events[1].speakerId)}は${label(events[1])}を出している。${q4FlowSentence(p,flow)}`;}
   if(c.command==='question'||c.command==='answer'){

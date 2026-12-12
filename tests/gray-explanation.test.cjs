@@ -74,7 +74,7 @@ test('the same verified concern has character-specific phrasing and never turns 
  }
 });
 
-const reviewSection=html.slice(html.indexOf('function q857GrayGroundAllowed('),html.indexOf('function q843PublicRetractionProof('));
+const reviewSection=html.slice(html.indexOf('function q858PublicGrayEvents('),html.indexOf('function q843PublicRetractionProof('));
 function ground(row){return {type:'publicBehaviorObservation',visibility:'public',snapshot:row};}
 function grayFlow(rows=[row]){return {domain:'execution',action:'gray',selection:'person',targets:[2],proposalKind:'grayEvidence',publicGrounds:rows.map(ground)}}
 function verdict(events,flow=grayFlow(),{command='agree',hostile=false,known=events.map(e=>e.id)}={}){
@@ -112,4 +112,20 @@ test('all 19 gray proposal voices differ for both reasons and either way ask bef
   assert.equal(new Set(lines).size,19);
   for(const line of lines){assert.match(line,/候補/);assert.doesNotMatch(line,/確定|人狼|妖狐|LW/);}
  }
+});
+
+test('new gray suspicion or support needs a currently open public reason; disagreement and questions remain valid',()=>{
+ const parts=html.slice(html.indexOf('function q858PublicGrayEvents('),html.indexOf('function q857GrayGroundAllowed('));
+ const can=vm.runInNewContext(parts+';q858LiveGraySpeech',{q827OpenGrayObservation:open});
+ const base={command:'suspect',subjectId:2,topic:{variant:'grayBehavior'},evidence:[ground(row)]};
+ const go=(c,ev,ids=ev.map(x=>x.id))=>can(c,ev,new Set(ids),{day:3});
+ assert.equal(go(base,[before,reversal]),true);
+ assert.equal(go(base,[before,reversal,later]),false);
+ assert.equal(go({...base,command:'agree'},[before,reversal,later]),false);
+ assert.equal(go({...base,command:'rebut'},[before,reversal,later]),true);
+ assert.equal(go({...base,command:'question'},[before,reversal,later]),true);
+ assert.equal(go({...base,topic:{variant:'other'}},[before,reversal,later]),true);
+ assert.equal(go(base,[before,reversal,{...later,visibility:'private'}]),true);
+ assert.equal(go(base,[before,reversal,later],[1,2]),true);
+ assert.match(html,/if\(gray&&!q858LiveGraySpeech\(c,grayCoreEvents\(\),grayKnownEventIds\(p\),state\)\)return null/);
 });

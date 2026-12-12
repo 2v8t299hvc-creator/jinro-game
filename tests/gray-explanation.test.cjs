@@ -2,6 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const html=fs.readFileSync('index.html','utf8');
 const section=html.slice(html.indexOf('function q827OpenGrayObservation('),html.indexOf('const quality2EvidenceValid='));
 const open=vm.runInNewContext(section+';q827OpenGrayObservation',{
+ q858PublicGrayEvents:events=>events.map(e=>e.privateReason?{...e,roots:[]}:e),
  discussionQuestionRequest:e=>e.questionRequest,topicMatchesStoredGrayQuestion:(e,q)=>e.proposition.issue===q.issue&&e.proposition.role===q.role,
  discussionProposition:e=>e.proposition,grayMaterialRoots:e=>e.roots||[],graySpecificReason:e=>Array.isArray(e.roots)&&e.roots.length>0
 });
@@ -170,4 +171,25 @@ test('same target with different claimed role is distinct; a duplicate never hid
  assert.equal(openHolds([first,f,repeat,r],[f,r]),false);
  assert.equal(openHolds([first,f,repeat,r,another,z],[f,r,z]),true);
  assert.equal(openHolds([first,f,repeat,r,another,z,answer(30,another,{proposition:{issue:'roleTrust',role:'medium'}})],[f,r,z]),false);
+});
+
+test('a public answer to another asker of the same statement resolves the shared deferral and only that deferral',()=>{
+ const scoped={...a,questionRequest:{...a.questionRequest,aboutStatementId:101,direction:'affirm'}};
+ const duplicate={...scoped,id:40,speakerId:6,questionRequest:{...scoped.questionRequest,questionerId:6}};
+ const same=answer(41,duplicate);
+ const ev=[scoped,ha,b,hb,duplicate,same];
+ const x={kind:'repeatedDeferral',actorId:2,sourceEventIds:[ha.id,hb.id]};
+ assert.equal(openHolds(ev,[ha,hb]),false);
+ assert.equal(verdict(ev,grayFlow([x])),false);
+ assert.equal(openHolds([...ev,c,hc],[ha,hb,hc]),true,'two separate concerns remain');
+ for(const field of ['aboutStatementId','respondentId','subjectId','issue','role','direction','kind']){
+  const changed={...duplicate,questionRequest:{...duplicate.questionRequest,[field]:'unmatched'}};
+  assert.equal(openHolds([scoped,ha,b,hb,changed,same],[ha,hb]),true,field);
+ }
+ for(const [question,reply] of [[{...duplicate,visibility:'private'},same],[duplicate,{...same,visibility:'private'}],[duplicate,{...same,roots:[]}],[duplicate,{...same,privateReason:true}]]){
+  assert.equal(openHolds([scoped,ha,b,hb,question,reply],[ha,hb]),true);
+ }
+ assert.equal(openHolds(ev,[ha,hb],new Set(ev.map(e=>e.id).filter(id=>id!==duplicate.id))),true);
+ assert.equal(openHolds([scoped,ha,b,hb,same,duplicate],[ha,hb]),true);
+ assert.equal(openHolds([scoped,ha,b,hb,duplicate], [ha,hb]),true);
 });

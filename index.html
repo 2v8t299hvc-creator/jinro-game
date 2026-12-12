@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.85</title>
+<title>個人用人狼アプリ v2.20.0-quality8.86</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.85">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.86">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -7532,12 +7532,21 @@ function q827OpenGrayObservation(row,events,known,context,legacyDeferralIds=fals
    if(!visible(question)||question.command!=='question'||events.indexOf(question)>=events.indexOf(hold))continue;
    const request=discussionQuestionRequest(question,context);
    if(!request||request.kind==='currentView'||request.respondentId!==row.actorId)continue;
-   const resolved=events.slice(events.indexOf(hold)+1).some(e=>
-    visible(e)&&e.command==='answer'&&e.speakerId===row.actorId&&e.replyTo===question.id&&
-    e.subjectId===request.subjectId&&topicMatchesStoredGrayQuestion(e,request,context)&&graySpecificReason(e));
+   const scoped=request.subjectId!=null&&['wolf','fox','roleTrust','execution','personReliability'].includes(request.issue);
+   const resolved=events.slice(events.indexOf(hold)+1).some(e=>{
+    if(!visible(e)||e.command!=='answer'||e.speakerId!==row.actorId||e.subjectId!==request.subjectId||
+      !topicMatchesStoredGrayQuestion(e,request,context)||!graySpecificReason(e))return false;
+    if(e.replyTo===question.id)return true;
+    if(legacyDeferralIds||!scoped||request.kind!=='reason'||!graySpecificReason(q858PublicGrayEvents([e])[0]))return false;
+    // A concrete answer to the same public statement counts even if another villager asked.
+    const other=events.find(q=>q.id===e.replyTo);
+    if(!visible(other)||other.command!=='question'||events.indexOf(other)>=events.indexOf(e))return false;
+    const rq=discussionQuestionRequest(other,context);
+    return rq?.kind==='reason'&&request.aboutStatementId!=null&&rq.aboutStatementId===request.aboutStatementId&&
+      rq.respondentId===row.actorId&&rq.subjectId===request.subjectId&&rq.issue===request.issue&&rq.role===request.role&&rq.direction===request.direction;
+   });
    if(!resolved){
     // Two people asking about the same issue is pressure from two people, not two omissions.
-    const scoped=request.subjectId!=null&&['wolf','fox','roleTrust','execution','personReliability'].includes(request.issue);
     open.add(!legacyDeferralIds&&scoped?JSON.stringify(['issue',request.subjectId,request.issue,request.role??null]):JSON.stringify(['statement',question.id]));
    }
   }

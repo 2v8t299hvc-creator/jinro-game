@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.68</title>
+<title>個人用人狼アプリ v2.20.0-quality8.69</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.68">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.69">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -2781,6 +2781,27 @@ function q851SplitDivinationTargets(seerId,results,context){
  rows.sort((a,b)=>b.recent-a.recent||b.preceding-a.preceding);
  return rows.filter(x=>x.recent===rows[0]?.recent&&x.preceding===rows[0]?.preceding).map(x=>x.id);
 }
+// A fresh gray lead is more useful when two living speakers publicly argued opposite sides.
+function q869DisputedSeerTargets(seerId,pool,people,day,publicReplies,proposition,validGround){
+ const eligible=new Set(pool.filter(p=>p.alive&&!p.claimed&&p.id!==seerId).map(p=>p.id));
+ const livingIds=new Set(people.filter(p=>p.alive).map(p=>p.id)),latest=new Map();
+ for(const e of publicReplies.values()){
+  if(!e||e.phase!=='day'||e.day!==day||e.visibility!=null&&e.visibility!=='public'||
+    !['suspect','trust','agree','rebut','defend','answer'].includes(e.command)||!livingIds.has(e.speakerId)||e.speakerId===seerId)continue;
+  const v=proposition(e);
+  if(v?.issue!=='wolf'||!eligible.has(v.subjectId)||e.speakerId===v.subjectId||!['affirm','deny'].includes(v.direction))continue;
+  const key=v.subjectId+'/'+e.speakerId;
+  const evidence=(e.evidence||[]).filter(x=>x.visibility==='public'&&x.type!=='subjectiveIntuition'&&(x.type!=='discussionStatement'||(publicReplies.get(x.eventId)?.day??Infinity)<=day));
+  latest.set(key,{targetId:v.subjectId,direction:v.direction,grounded:evidence.length>0&&validGround(evidence)});
+ }
+ const directions=new Map();
+ for(const v of latest.values()){
+  if(!v.grounded)continue;
+  const set=directions.get(v.targetId)||new Set();
+  set.add(v.direction);directions.set(v.targetId,set);
+ }
+ return pool.filter(p=>directions.get(p.id)?.size===2).map(p=>p.id);
+}
 function autoSeerTarget(p,results){
  const alive=living();
  if(!p.isSelf&&p.claimed==='seer'){
@@ -2792,7 +2813,14 @@ function autoSeerTarget(p,results){
   // A broken claim never covers someone. An unbroken published result still
   // counts even if its author has since died; nothing is erased from the log.
   const reports=publicFacts.seerRows.map(r=>r.record).filter(r=>!publicFacts.broken.has(r.seerId));
-  return randomChoice(preferredSeerTargets(p,alive,results,publicFacts.confirmed,reports));
+  const pool=preferredSeerTargets(p,alive,results,publicFacts.confirmed,reports);
+  if(state.discussion?.events?.length&&pool.length>1&&pool.some(x=>!x.claimed&&!results.some(r=>(r.target??r.targetId)===x.id))){
+   const unseen=pool.filter(x=>!results.some(r=>(r.target??r.targetId)===x.id));
+   const argued=q869DisputedSeerTargets(p.id,unseen,publicFacts.people,state.day,readPublicDiscussionLog().publicReplies,
+    e=>discussionProposition(e),discussionEvidenceValid);
+   if(argued.length)return randomChoice(pool.filter(x=>argued.includes(x.id)));
+  }
+  return randomChoice(pool);
  }
  return randomChoice(preferredSeerTargets(p,alive,results));
 }

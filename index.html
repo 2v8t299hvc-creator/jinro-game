@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.01</title>
+<title>個人用人狼アプリ v2.20.0-quality9.02</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality9.01">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality9.02">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -7808,6 +7808,22 @@ function q900GroundedSplitDissent(observer,event,claim,pub,day){
  }
  return false;
 }
+// Drop an old disagreement only after the same player publicly reverses it with a cited reason.
+function q902PublicRevisions(rows,day,known,proposition){
+ const result=new Set(),nextByClaim=new Map();
+ for(const e of [...rows].reverse()){
+  if(e.phase!=='day'||e.day>day||e.day<day-2||(e.visibility!=null&&e.visibility!=='public')||
+     !known.has(e.id))continue;
+  const p=proposition(e);
+  if(!['wolf','fox','roleTrust'].includes(p.issue)||p.subjectId==null||!['affirm','deny'].includes(p.direction))continue;
+  const key=JSON.stringify([e.speakerId,p.issue,p.role,p.subjectId]),later=nextByClaim.get(key);
+  if(later&&later.day>=e.day&&later.direction!==p.direction&&later.grounded)result.add(e.id);
+  const grounds=(e.evidence||[]).filter(x=>[x,x.source,x.source?.snapshot,...(x.sources||[]),...(x.sources||[]).map(t=>t.snapshot)].every(t=>t?.visibility==null||t.visibility==='public'));
+  const grounded=graySpecificReason({...e,evidence:grounds})&&grounds.some(x=>x.source?.snapshot&&['seerResults','mediumResults'].includes(x.source.collection)||['publicBreakdown','publicConfirmedVillage','publicRoleConfirmation'].includes(x.type));
+  nextByClaim.set(key,{day:e.day,direction:p.direction,grounded});
+ }
+ return result;
+}
 function q4EvaluationRows(observer,pub,decision,outlook){
  const known=grayKnownEventIds(observer),events=grayCoreEvents().filter(e=>e.day>=state.day-2&&!['flowPolicy','flowAnswer','flowReview','argumentReason'].includes(e.topic?.variant||e.topicForReason?.variant));
  const rows=[],observations=grayObservationRows(),stats=personalityProfile(observer)?.stats||{logic:3,emotionality:3,observation:3};
@@ -7818,6 +7834,7 @@ function q4EvaluationRows(observer,pub,decision,outlook){
  const specific=e=>{if(!specificReasons.has(e))specificReasons.set(e,graySpecificReason(e));return specificReasons.get(e);};
  const stance=e=>{const p=proposition(e),key=JSON.stringify([p.subjectId,p.issue,p.role]);if(!stances.has(key))stances.set(key,q4OwnStance(observer,e,decision,outlook));return stances.get(key);};
  const publicColor=id=>{if(!publicColors.has(id))publicColors.set(id,pub.people.people[id]||q4PublicColor(pub,id));return publicColors.get(id);};
+ const revisions=q902PublicRevisions(events,state.day,known,proposition);
  const observed=new Map();for(const r of observations)if(r.sourceEventIds.every(id=>known.has(id))&&['explainedChange','responsiveAnswer','openViewAnswer','focusedDefense'].includes(r.kind))for(const id of r.sourceEventIds){const key=JSON.stringify([r.actorId,id]);if(!observed.has(key))observed.set(key,r);}
 
  for(const e of events){
@@ -7831,7 +7848,7 @@ function q4EvaluationRows(observer,pub,decision,outlook){
   else {
    if(own&&['affirm','deny'].includes(p.direction)){
     const match=own.direction===p.direction;
-    if(match||!q900GroundedSplitDissent(observer,e,p,pub,state.day))add(match?(p.issue==='wolf'&&p.direction==='affirm'?'sharedSuspicion':'opinionAgreement'):'opposedTarget',match?'affirm':'deny',(match?.45:-.55)*(.6+.2*stats.emotionality),[e.id,...(own.sourceId?[own.sourceId]:[])],own.visibility==='public'?'subjective':'private',own.evidence||[]);
+    if(match||!revisions.has(e.id)&&!q900GroundedSplitDissent(observer,e,p,pub,state.day))add(match?(p.issue==='wolf'&&p.direction==='affirm'?'sharedSuspicion':'opinionAgreement'):'opposedTarget',match?'affirm':'deny',(match?.45:-.55)*(.6+.2*stats.emotionality),[e.id,...(own.sourceId?[own.sourceId]:[])],own.visibility==='public'?'subjective':'private',own.evidence||[]);
    }
    if(specific(e)&&e.evidence.some(x=>x.type==='discussionStatement'))add('groundedInference','affirm',.6*(.6+.2*stats.logic),[e.id,...e.evidence.filter(x=>x.type==='discussionStatement').map(x=>x.eventId)]);
    const earlier=events.filter(x=>x.id!==e.id&&Number(x.id.slice(1))<Number(e.id.slice(1))&&x.speakerId===e.speakerId&&sameDiscussionIssue(proposition(x),p)&&proposition(x).direction===p.direction&&materialKey(x)===materialKey(e)&&known.has(x.id)).at(-1);

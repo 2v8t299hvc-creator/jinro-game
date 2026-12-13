@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.93</title>
+<title>個人用人狼アプリ v2.20.0-quality8.94</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.93">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.94">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -8167,7 +8167,6 @@ function q5View(seerId,pub=buildSpeechPublicInformation()){
 }
 const quality4Fox=publicFoxPossibility;
 publicFoxPossibility=(id,pub)=>quality4Fox(id,pub);
-function q5WhiteCondition(e){const refs=e.evidence||e.topic?.details?.evidence||[];return refs.map(x=>x.source).filter(Boolean).find(s=>s.collection==='seerResults'&&!s.snapshot.black&&s.snapshot.targetId===e.subjectId&&byId(e.subjectId)?.alive&&divinationKillsFox(s.snapshot.day));}
 const quality4PolicyDescriptor=q4PolicyDescriptor;
 q4PolicyDescriptor=(c,b)=>({...quality4PolicyDescriptor(c,b),...(c.publicGrounds?{proposalKind:c.proposalKind,publicGrounds:copyPublicSpeechEvidence(c.publicGrounds),protection:c.protection||null}:{} )});
 // A live, similarly credible public white weakens a black-only execution case, not the target's actual role.
@@ -8256,8 +8255,46 @@ discussionCandidates=observer=>{const list=quality4DiscussionCandidates(observer
  for(const p of s.players.filter(p=>s.countsKnown&&p.claimed==='seer'&&p.id!==observer.id)){const view=q5View(p.id,pub);list.push(q5Speech(observer,'view',view,[q5Ref(s),...view.sourceRefs.map(source=>({type:'reportedResult',visibility:'public',source}))]));}
  const coherent=new Map();for(let c of list){if(c.command==='propose'&&!c.replyTo&&!q4PolicyOf(c)&&c.subjectId!=null){const chosen=state.deliberation?.policies?.[observer.id]?.domains.execution.first;if(!chosen||chosen.public.selection!=='person'||!chosen.targets.includes(c.subjectId))continue;const planned=q4PolicySpeechCandidate(observer,chosen);c={...planned,weight:Math.max(planned.weight,c.weight)};}const key=c.semanticReasonKey||discussionSemanticKey(c),previous=coherent.get(key);if(!previous||previous.weight<c.weight)coherent.set(key,c);}
  return [...coherent.values()].filter(c=>!grayCandidateUsed(c)&&(!c.topic?.details?.boardSummary||!q5Store().used[c.semanticReasonKey])&&(!q4PolicyOf(c)||c.replyTo||c.topic?.details?.guardPoolUpdate||!state.discussion.events.some(e=>e.day===state.day&&e.command==='propose'&&q4PolicyOf(e)?.key===q4PolicyOf(c).key)));};
+function q895PublicWhite(source,c,context,killsFox){
+ if(!source||source.id!==c.replyTo||source.subjectId!==c.subjectId||source.phase!=='day'||!Number.isInteger(source.day)||source.day>context.day||
+    !context.players.some(p=>p.id===c.subjectId&&p.alive))return null;
+ const isPublic=x=>x?.visibility==null||x.visibility==='public';
+ if(!isPublic(source))return null;
+ const records=context.publicRecords?.seerResults||[];
+ for(const e of (source.evidence||source.topic?.details?.evidence||[])){
+  const ref=e.source,r=ref?.snapshot,row=records[ref?.index];
+  if(ref?.collection==='seerResults'&&Number.isInteger(ref.index)&&r&&row&&[e,ref,r,row].every(isPublic)&&
+     r.targetId===c.subjectId&&r.black===false&&Number.isInteger(r.day)&&r.day>=1&&r.day<=source.day&&killsFox(r.day)&&
+     JSON.stringify(row)===JSON.stringify(r)&&context.players.some(p=>p.id===r.seerId))return r;
+ }
+ return null;
+}
+function q895WhiteFoxVoice(id,{seer,target}){
+ const lines={
+  joshua:`${seer}が本物なら、白をもらった${target}が今もいるってことは、狐じゃないね。`,
+  geode:`${target}はまだ生きてるだろう？ ${seer}が本物なら、あの白で狐も外してよさそうだねえ。`,
+  albert:`${seer}が真という前提なら、白が出て生存している${target}は妖狐ではない。`,
+  momiji:`${seer}が本物ならさ、${target}は白が出てピンピンしてるんだ。狐もないだろ！`,
+  kaede:`${seer}が本物なら……白をもらって今も生きてる${target}は、狐じゃないよね。`,
+  francois:`${target}は白をもらったあとも生きている。${seer}が本物なら、狐の線は消えるね。`,
+  melbon:`${seer}が真でしたら、白が出たあとも生きている${target}は妖狐ではありませんね。`,
+  milk:`${seer}がほんものなら、しろが出ても${target}は生きてるから、きつねじゃないよね？`,
+  max:`${seer}が真なら話は簡単だ。白が出た${target}が生きている。狐じゃない。`,
+  cortes:`${seer}が真の場合に限りますが、${target}は白判定のあとも生存しています。妖狐は除けますね。`,
+  zaemon:`${seer}が真なら、白を受けて生きておる${target}は狐ではなかろう。`,
+  yamato:`${target}の白が本物なら、生きている以上、狐ではない。${seer}を信じる場合の話だ。`,
+  henry:`${seer}が本物だったら……白を出された${target}はまだいるし、狐じゃない、と思う。`,
+  dominic:`${seer}が本物なら、${target}は白が出ても生きてんだ。狐ならそうはいかねえだろ。`,
+  pattino:`${seer}が本物なら、${target}って白出てからも普通にいるじゃん。狐じゃなくない？`,
+  makimura:`${target}は白が出ても生きてる。${seer}が真なら狐は切れるね。`,
+  rixis:`${seer}を真と置くなら、${target}は白判定後も生存。妖狐の線はない。`,
+  wanunu_iii:`${seer}がほんものなら、${target}はしろでも生きてるぞ。きつねじゃないな！`,
+  naminami:`${seer}が本物なら、${target}は白のあとも生きています！ それなら狐じゃないですね。`
+ };
+ return lines[id]||lines.joshua;
+}
 const quality4DiscussionText=discussionText;
-discussionText=(observer,c)=>{if(c.variant==='blackQualification'){const f=q4PolicyOf(c),r=f.publicGrounds.find(e=>e.type==='reportedResult');return `${q4Name(observer,c.recipientId)}、${q4Name(observer,r.source.snapshot.seerId)}が真と決まっていない以上、その黒だけで${q4Name(observer,f.targets[0])}を処刑するのは早い。占い師の信用と、本人の説明を比べたい。`;}const summary=c.topic?.details?.boardSummary;if(!summary){let text=quality4DiscussionText(observer,c);const source=state.discussion?.events.find(e=>e.id===c.replyTo),white=source&&q5WhiteCondition(source);if(c.variant==='semanticSupplement'&&white){const seer=byId(white.snapshot.seerId),pub=buildSpeechPublicInformation();if(pub.roles.roles.seer[seer.id]?.status!=='true')text=`${q4Name(observer,seer.id)}が真なら、${q4Name(observer,c.subjectId)}は生きているし、狐でもないはずだ。`;}return text;}
+discussionText=(observer,c)=>{if(c.variant==='blackQualification'){const f=q4PolicyOf(c),r=f.publicGrounds.find(e=>e.type==='reportedResult');return `${q4Name(observer,c.recipientId)}、${q4Name(observer,r.source.snapshot.seerId)}が真と決まっていない以上、その黒だけで${q4Name(observer,f.targets[0])}を処刑するのは早い。占い師の信用と、本人の説明を比べたい。`;}const summary=c.topic?.details?.boardSummary;if(!summary){let text=quality4DiscussionText(observer,c);if(c.variant==='semanticSupplement'){const source=readPublicDiscussionLog().publicReplies.get(c.replyTo),white=q895PublicWhite(source,c,state,divinationKillsFox);if(white){const status=buildSpeechPublicInformation().roles.roles.seer[white.seerId]?.status;if(status!=='true'&&status!=='broken')text=q895WhiteFoxVoice(observer.characterId,{seer:q4Name(observer,white.seerId),target:q4Name(observer,c.subjectId)});}}return text;}
  const s=summary.data,n=id=>q4Name(observer,id);let text;
  if(summary.kind==='board'){text=`生存は${s.livingCount}人。毎晩1人襲撃で減るなら、処刑はあと${s.slots}回くらい。${s.countsKnown?'公開配役と確定情報から残る人外の上限は'+s.hostileUpper+'人だ。':'公開配役が記録されていないので、人外数の上限は計算できない。'}平和や呪殺、猫又の道連れで回数は変わる。`;const claims=['seer','medium','knight','cat'].map(role=>({role,n:s.players.filter(p=>p.alive&&p.claimed===role).length})).filter(p=>p.n);if(claims.length)text+=claims.map(p=>`${morningRoleLabel(p.role)}COは${p.n}人`).join('、')+'。';}
  else if(summary.kind==='night'){if(s.night.peace)text=s.night.peaceCauses.includes('guard')&&s.night.peaceCauses.includes('foxAttack')?'今日は平和だね。護衛成功か、妖狐への襲撃が考えられる。誰が守られたかはまだ分からない。':s.night.peaceCauses.includes('guard')?'今日は平和だね。この配役なら護衛成功を考えたい。襲撃先は分からない。':'今日は死体が出ていない。原因はまだ判断できない。';else {const descriptions=s.night.combinations.map(c=>c.attack==='cat'?(c.foxDeaths?'呪殺と猫又襲撃・狼道連れ':'猫又襲撃と人狼道連れ'):c.foxDeaths?(c.attack==='ordinary'?'呪殺と通常襲撃':'呪殺だけで襲撃死なし'):'通常襲撃');text=`今朝は${s.deathIds.length}人が死亡している。${descriptions.length?descriptions.join('、')+'が成立する。':'この情報だけでは内訳を絞れない。'}${s.night.catPairCertain?'他の死因が成立しないので、この2人は猫又と人狼の組み合わせだ。':s.night.combinations.length>1?'まだ内訳は確定しない。':''}${(s.counts.cat||0)>0&&!s.night.catCoRequested?'猫又のCOを求めて確かめたい。提案だけでは不在と分からない。':''}`;}}

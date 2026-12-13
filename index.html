@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.97</title>
+<title>個人用人狼アプリ v2.20.0-quality8.98</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.97">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.98">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -10747,6 +10747,57 @@ function q881OpenHold(p,c,q,displayName){
  };
  return lines[p.characterId]?to+'、'+lines[p.characterId]:'';
 }
+// State the shared, publicly cited result instead of a detached "I agree".
+function q899SharedReport(p,c,ref,context,proposition){
+ const publicFact=x=>x!=null&&(x.visibility==null||x.visibility==='public');
+ if(!context||context.phase!=='day'||context.winner||p.isSelf||c?.command!=='agree'||!c.replyTo||!Number.isInteger(c.subjectId)||
+    !ref||ref.id!==c.replyTo||ref.command!=='trust'||ref.replyTo!=null||ref.speakerId!==c.recipientId||
+    ref.speakerId===p.id||ref.subjectId!==c.subjectId||ref.phase!=='day'||!publicFact(ref)||
+    !Number.isInteger(ref.day)||ref.day<context.day-1||ref.day>context.day||p.id===c.subjectId||
+    !context.players?.some(x=>x.id===c.subjectId&&x.alive))return null;
+ const target=c.subjectId,base=proposition(ref),reply=proposition(c);
+ if(![base,reply].every(x=>x?.issue==='wolf'&&x.direction==='deny'&&x.subjectId===target))return null;
+ const rows=context.publicRecords?.seerResults||[];
+ const refs=e=>[...new Set((e.evidence||[]).flatMap(a=>{
+  const s=a.source,r=s?.snapshot,row=rows[s?.index];
+  if(!['hypothesisResult','reportedResult','seerWhite'].includes(a.type)||
+     s?.collection!=='seerResults'||!Number.isInteger(s.index)||![a,s,r,row].every(publicFact)||
+     r.black!==false||r.targetId!==target||r.seerId===target||r.seerId===p.id||
+     !Number.isInteger(r.day)||r.day<1||r.day>ref.day||
+     !['seerId','targetId','black','day','order'].every(k=>r[k]===row[k]))return [];
+  return [s.index];
+ }))];
+ const used=refs(ref),shares=refs(c).filter(i=>used.includes(i));
+ if(used.length!==1||shares.length!==1)return null;
+ const row=rows[shares[0]];
+ if(!context.players.some(x=>x.id===row.seerId&&x.claimed==='seer')||
+    rows.some(r=>publicFact(r)&&r.targetId===target&&r.black===true&&r.day<=context.day&&r.day>=1))return null;
+ return row;
+}
+function q899AgreementVoice(id,t,r){
+ const v={
+  joshua:`${r}が${t}に出した白は、僕も材料に入れたいな。`,
+  geode:`${r}が${t}に白を出してたねえ。俺も、その結果は無視しないほうがいいと思うよ。`,
+  albert:`${t}に対する${r}の白判定には同意見だ。報告として考慮する。`,
+  momiji:`俺もそこは同じだ！ ${r}が${t}に出した白も見ておきたい。`,
+  kaede:`……${r}が${t}に出した白、僕もひとまず材料にしてる。`,
+  francois:`${r}の${t}への白も見ておく、というところには僕も賛成だよ。`,
+  melbon:`${r}が${t}に出した白は、私も考慮すべきだと思います。`,
+  milk:`${r}が${t}にしろって言ってたね。ぼくも、あのこたえは覚えておきたいな。`,
+  max:`${t}に出た${r}の白ね。結論じゃないけど、僕も判断の材料にするよ。`,
+  cortes:`${r}から${t}に出た白は、私も軽く扱うべきではないと存じます。`,
+  zaemon:`${r}が${t}に出した白であろう。儂も、それは見過ごせぬ。`,
+  yamato:`${t}への${r}の白は一つの手がかりだな。拙者もそう見ておる。`,
+  henry:`${r}が${t}に白って言ってたでしょ……僕も、あの結果は無視しなくていいと思う。`,
+  dominic:`${r}が${t}に出した白だろ？ 俺もそこは頭に入れておくぜ。`,
+  pattino:`${r}の${t}への白ね。俺も、その話はちゃんと見ておきたいかな。`,
+  makimura:`${r}の${t}に対する白は判断材料にする。俺もそこは同じだ。`,
+  rixis:`${r}が${t}に出した白も、今ある判断材料の一つだ。俺もそう見ている。`,
+  wanunu_iii:`${r}が${t}にしろっていったぞ。ぼくも、そこは見ておくぞ。`,
+  naminami:`${r}が${t}に出した白は、ワタシも覚えておきたいです！`
+ };
+ return v[id]||'';
+}
 const q837PreviousText=discussionText;
 discussionText=(p,c)=>{
  const base=q837SeerProposalText(p,c,q837PreviousText(p,c));
@@ -10754,7 +10805,12 @@ discussionText=(p,c)=>{
   const text=q881OpenHold(p,c,q84Event(c.replyTo),id=>morningName(p,id));
   if(text)return isAffinityVillage()?affinityTone(p,c,naturalConversationText(text)):naturalConversationText(text);
  }
- return q841SeerAgreement(p,c,base);
+ const withPolicy=q841SeerAgreement(p,c,base);
+ if(withPolicy!==base||!base||c.command!=='agree'||!c.replyTo||q4PolicyOf(c))return withPolicy;
+ const proof=q899SharedReport(p,c,readPublicDiscussionLog().publicReplies.get(c.replyTo),state,e=>discussionProposition(e));
+ if(!proof)return base;
+ const line=q899AgreementVoice(p.characterId,morningName(p,proof.targetId),morningName(p,proof.seerId));
+ return line?(isAffinityVillage()?affinityTone(p,c,naturalConversationText(line)):naturalConversationText(line)):base;
 };
 
 $("#loadBtn").onclick=load;

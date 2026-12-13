@@ -27,3 +27,7 @@ test('All 19 characters use distinct language and report the evidence without de
  assert.equal(new Set(lines).size,19);
  lines.forEach(line=>{assert.match(line,/（対象）/);assert.match(line,/（占いCO者）/);assert.match(line,/白|しろ/);assert.doesNotMatch(line,/確定|LW|最後の狼/);});
 });
+test('Francois sounds like his character and treats a white report as evidence rather than a verdict',()=>{
+ const z=fixture();assert.equal(z.run(),z.white);
+ assert.equal(voice('francois','ジオード','ナミナミ'),'ナミナミがジオードに出した白は、私も材料の一つにしておきますよ。');
+});

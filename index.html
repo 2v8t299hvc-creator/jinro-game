@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.15</title>
+<title>個人用人狼アプリ v2.20.0-quality9.16</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -9285,7 +9285,7 @@ function q894OpinionReportVoice(id,{seer,target,black}){
  const color=black?'黒':'白',plain=black?'くろ':'しろ',r=`${seer}が${target}に出した${color}`;
  const lines={
   joshua:`${r}も、そう思った理由の一つだよ`,
-  geode:`${seer}が${target}に${color}って言ってただろう。あれは気になるねえ`,
+  geode:black?`${r}は、ちょいと引っかかるねえ`:`${r}も、ちゃんと見ておきたいねえ`,
   albert:`根拠にしたのは${r}だ。あくまで報告として扱う`,
   momiji:`${seer}が${target}に${color}を出してたからな！ あの結果も見てるぞ`,
   kaede:`……${r}が、僕は引っかかってる`,

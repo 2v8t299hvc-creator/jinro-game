@@ -25,3 +25,8 @@ test('never borrows an unverifiable, unaligned, private, future, own or supersed
   const s=scene(true);mutate(s);assert.equal(s.read(),null,String(mutate));
  }
 });
+test('Geode states why the color matters without trusting the claimant or treating a result as certain',()=>{
+ const name={seer:'ヤマト',target:'あなた'};
+ assert.equal(voice('geode',{...name,black:false}),'ヤマトがあなたに出した白も、ちゃんと見ておきたいねえ');
+ assert.equal(voice('geode',{...name,black:true}),'ヤマトがあなたに出した黒は、ちょいと引っかかるねえ');
+});

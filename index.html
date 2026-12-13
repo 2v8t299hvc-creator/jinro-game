@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.07</title>
+<title>個人用人狼アプリ v2.20.0-quality9.08</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -10650,6 +10650,31 @@ function q874TrustVoice(id,name){
   default:return `僕は${name}を今日は残したい。もう少し話を聞かせてほしいな。`;
  }
 }
+// Invite either kind of existing view so a wary reply answers the question as asked.
+function q907OpenSeerQuestion(id,to){
+ const questions={
+  joshua:`${to}、占いの人で信じられそうな人か、逆に怪しい人はいる？`,
+  geode:`${to}、占いの連中、信じるにしろ疑うにしろ、一人挙げるなら誰だい？`,
+  albert:`${to}、占い候補で信用できる者か、疑う者はいるか？`,
+  momiji:`${to}、占いの人、本物っぽいやつでも怪しいやつでも、誰か気になったか？`,
+  kaede:`……${to}、占いの人で、信じられそうな人か、怪しいと思う人はいる？`,
+  francois:`${to}、占いの人で、信じられそうな人か、逆に引っかかる人はいるかな？`,
+  melbon:`${to}、占い師の候補で、信用できそうな方か、疑わしい方はいらっしゃいますか？`,
+  milk:`${to}、うらないの人で、ほんものっぽい人とか、あやしい人はいる？`,
+  max:`${to}、占いの人で、信用できそうな人か、怪しい人はいるかな？`,
+  cortes:`${to}、占い師の候補で、信用なさっている方か、疑わしいとお考えの方はいらっしゃいますか？`,
+  zaemon:`${to}、占い師のうち、信じられそうな者か、怪しい者はおるか？`,
+  yamato:`${to}、占いを名乗る者で、信じられる者か、疑わしい者はいるか？`,
+  henry:`あの……${to}、占いの人で、信じられそうな人か、気になる人っている？`,
+  dominic:`${to}、占いのやつらで、本物っぽいやつか、逆に怪しいやつはいたか？`,
+  pattino:`${to}、占いって、信用できそうな人とか逆にうさんくさい人とかいる？`,
+  makimura:`${to}、占いを名乗った中で、頼れそうな人か、疑ってる人はいるか？`,
+  rixis:`${to}、占い候補で真に見える人か、疑っている人はいるか？`,
+  wanunu_iii:`${to}、うらないの人で、ほんものっぽい人か、あやしい人はいるか？`,
+  naminami:`${to}、占いの人で、信じられそうな人か、反対に怪しい人はいますか？`
+ };
+ return questions[id]||questions.joshua;
+}
 const q85Text=discussionText;
 discussionText=(p,c)=>{
  const purpose=q85Purpose(p,c);if(!purpose)return '';
@@ -10665,8 +10690,7 @@ discussionText=(p,c)=>{
  if(c.variant==='positionQuestion'&&t?.details?.requestedRole85==='medium')return q860MediumQuestionText(p,c);
  if(c.variant==='positionQuestion'&&t?.details?.requestedRole85==='seer'){
   const night=t.details.nightCase85,lead=night==='allSameCorpse'?'占いの人たちはみんな、同じ死んだ人に白を出してるね。':night==='allDifferentCorpses'?'みんな死んだ人に白を出してるけど、占った相手は分かれてるね。':'';
-  const to=morningName(p,c.recipientId),questions={joshua:`${to}、占いの人は誰を信じてる？`,geode:`${to}、占いの連中、誰が本物だと踏んでるんだい？`,albert:`${to}、占いCOの誰を真と見る？`,momiji:`${to}、占いの誰が本物だと思う？聞かせてくれ！`,kaede:`${to}、占いの人は、誰を信じてる？`,francois:`${to}、どの占い師を本物と見ているのかな？`,melbon:`${to}、占い師のどなたを信用していらっしゃいますか？`,milk:`${to}、うらないの人、だれがほんものだと思う？`,max:`${to}、君はどの占い師を信用しているんだ？`,cortes:`${to}、占い師のどなたを本物とお考えでしょうか。`,zaemon:`${to}、占いの誰を本物と見ておる？申してみよ。`,yamato:`${to}、どの占い師を信用している？聞かせてくれ。`,henry:`${to}、誰が本物の占い師だと思う……？`,dominic:`${to}、どの占い師を信じてる？聞かせてくれよ！`,pattino:`${to}、占いって誰が本物っぽい感じ？`,makimura:`${to}、どの占い師を頼りにしてる？`,rixis:`${to}、占い師の誰を真と見ている？`,wanunu_iii:`${to}、うらないの人、だれがほんものだとおもう？`,naminami:`${to}、どの占い師を本物だと思いますか？`};
-  return lead+(questions[p.characterId]||questions.joshua);
+  return lead+q907OpenSeerQuestion(p.characterId,morningName(p,c.recipientId));
  }
  if(c.command==='answer'){
   const q=q84Event(c.replyTo),original=q84Event(q?.replyTo);

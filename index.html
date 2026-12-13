@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.05</title>
+<title>個人用人狼アプリ v2.20.0-quality9.06</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -6951,6 +6951,32 @@ function conversationQuestionAbout(observer,e,subjectId){
  if(e?.claim==='keep')return `${name}を残したいのは`;
  return `${name}についてそう考えたのは`;
 }
+// The report names come from the same public candidate. The reading stays conditional on that claimant.
+function q906SpokenReportedColor(id,seer,target,black){
+ const color=black?'黒':'白';
+ const lines={
+  joshua:`${seer}が${target}に${color}を出したよね。${seer}が本物なら、${black?'僕は'+target+'を疑って見たいな。':target+'は狼じゃなさそうだね。'}`,
+  geode:`${seer}が${target}に${color}を出してたねえ。本物だとしたら、${black?target+'はちょいと怪しいねえ。':target+'は狼じゃなさそうだねえ。'}`,
+  albert:`${seer}は${target}に${color}を出した。報告を信じるなら、${black?target+'は疑うべきだ。':target+'を狼と見る理由は薄い。'}`,
+  momiji:`${seer}が${target}に${color}を出したよな！ ${seer}が本物なら、${black?'俺は'+target+'を疑うぞ。':target+'は狼じゃなさそうだぞ！'}`,
+  kaede:`……${seer}が${target}に${color}を出したよね。${seer}が本物なら、${black?'僕は'+target+'がちょっと怪しいと思う。':target+'は狼じゃなさそうだと思う。'}`,
+  francois:`${seer}が${target}に${color}を出していたね。${seer}を信じるなら、${black?target+'は警戒したほうがいいと思うよ。':target+'は狼ではなさそうだね。'}`,
+  melbon:`${seer}が${target}に${color}を出しています。${seer}が本物なら、${black?target+'には注意を払いたいです。':target+'を狼と疑う理由は薄くなります。'}`,
+  milk:`${seer}が${target}に${black?'くろ':'しろ'}って言ってたよ。${seer}がほんものなら、${black?target+'がちょっとあやしいかも。':target+'はおおかみじゃなさそう！'}`,
+  max:`${seer}が${target}に${color}を出してたね。${seer}が本物なら、${black?target+'は疑っておきたいな。':target+'を狼と見る理由は薄いかな。'}`,
+  cortes:`${seer}は${target}に${color}をお出しになりました。${seer}が本物であれば、${black?target+'については慎重に見たいところです。':target+'が狼である可能性は低いかと存じます。'}`,
+  zaemon:`${seer}が${target}に${color}を出したな。その占い師が本物なら、${black?'儂は'+target+'を疑うぞ。':target+'は狼ではなさそうじゃ。'}`,
+  yamato:`${seer}は${target}に${color}を出した。${seer}が本物なら、${black?'拙者には'+target+'を疑う理由になる。':target+'を狼とは見ぬ。'}`,
+  henry:`あの……${seer}が${target}に${color}を出したよね。${seer}が本物なら、${black?target+'が少し気になるんだ。':target+'は狼じゃないと思うんだ。'}`,
+  dominic:`${seer}が${target}に${color}出してたろ。${seer}が本物なら、${black?target+'は怪しいぜ。':target+'を狼と見るのは違うと思うぜ。'}`,
+  pattino:`${seer}が${target}に${color}を出してたじゃん。${seer}が本物なら、${black?target+'はちょっと怪しくね？':target+'は狼じゃなさそうじゃね？'}`,
+  makimura:`${seer}が${target}に${color}を出している。${seer}を信じるなら、${black?target+'は疑っておいたほうがいい。':target+'を狼と見る理由は薄いだろう。'}`,
+  rixis:`${seer}から${target}に${color}が出ている。${seer}が本物なら、${black?target+'は疑いの対象だ。':target+'は狼ではなさそうだ。'}`,
+  wanunu_iii:`${seer}が${target}に${black?'くろ':'しろ'}っていったぞ。ほんものなら、${black?target+'はあやしいぞ。':target+'はおおかみじゃなさそうだぞ。'}`,
+  naminami:`${seer}が${target}に${color}を出してましたよね！ ${seer}が本物なら、${black?'ワタシは'+target+'の話をよく聞いておきたいです。':target+'は狼じゃなさそうです！'}`
+ };
+ return lines[id]||lines.joshua;
+}
 const beforeQualityDiscussionText=discussionText;
 discussionText=(observer,c)=>{
  const voice=conversationVoice(observer),ref=state.discussion?.events.find(e=>e.id===c.replyTo);
@@ -6964,9 +6990,8 @@ discussionText=(observer,c)=>{
    const topic={targetId:c.subjectId,variant:c.claim==='positive'?'roleTruth':'roleFalse',details:{roleLabel:'占い師',hypothesis:true,evidence:[]}};
    text=(c.command==='defend'?conversationFill(voice.defend,values):'')+fact+formatMorningConsideration(observer,topic)+'どちらが本物かで変わる予想だけど。';
   }else{
-   const fact=`${morningName(observer,r.seerId)}から${values.subject}に${r.black?'黒':'白'}が出ている。`;
-   const topic={targetId:c.subjectId,variant:r.black?'basicSuspect':'basicTrust',details:{hypothesis:true,evidence:[]}};
-   text=(c.command==='defend'?conversationFill(voice.defend,values):'')+fact+formatMorningConsideration(observer,topic)+'その占いが本物なら、という見方だけど。';
+   const seer=morningName(observer,r.seerId);
+   text=(c.command==='defend'?conversationFill(voice.defend,values):'')+q906SpokenReportedColor(observer.characterId,seer,values.subject,r.black);
   }
  }else switch(c.command){
   case 'question':{const index=ref?.claim==='negative'?affinityHash([observer.id,c.replyTo,state.day].join('|'))%voice.q.length:0;text=conversationFill(voice.q[index],values);break;}

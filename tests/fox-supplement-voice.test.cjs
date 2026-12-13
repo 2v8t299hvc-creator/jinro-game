@@ -22,3 +22,15 @@ test('no unavailable, foreign, future, black, dead-target or nonlethal opening r
   const x=make();change(x);assert.equal(x.run(),null,String(change));
  }
 });
+
+test('only the fox conclusion is conditional, not the observable survival',()=>{
+ for(const id of ids){
+  const x=voice(id,{seer:'（話し手）',target:'（占い先）'});
+  const i=x.search(/[。？！]/);
+  assert(i>0);
+  assert.match(x.slice(0,i),/（占い先）.*生きて|（占い先）.*ご無事|（占い先）.*ここにいる|（占い先）.*ピンピン/);
+  const anchor=x.slice(0,i).includes('（話し手）')?/その占いが本物なら/:/（話し手）.*(?:なら|だったら)/;
+  assert.match(x.slice(i+1),anchor);
+  assert.doesNotMatch(x.slice(0,i),/なら|狐|きつね/);
+ }
+});

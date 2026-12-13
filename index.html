@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.06</title>
+<title>個人用人狼アプリ v2.20.0-quality9.07</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -8367,25 +8367,25 @@ function q895PublicWhite(source,c,context,killsFox){
 }
 function q895WhiteFoxVoice(id,{seer,target}){
  const lines={
-  joshua:`${seer}が本物なら、白をもらった${target}が今もいるってことは、狐じゃないね。`,
-  geode:`${target}はまだ生きてるだろう？ ${seer}が本物なら、あの白で狐も外してよさそうだねえ。`,
-  albert:`${seer}が真という前提なら、白が出て生存している${target}は妖狐ではない。`,
-  momiji:`${seer}が本物ならさ、${target}は白が出てピンピンしてるんだ。狐もないだろ！`,
-  kaede:`${seer}が本物なら……白をもらって今も生きてる${target}は、狐じゃないよね。`,
-  francois:`${target}は白をもらったあとも生きている。${seer}が本物なら、狐の線は消えるね。`,
-  melbon:`${seer}が真でしたら、白が出たあとも生きている${target}は妖狐ではありませんね。`,
-  milk:`${seer}がほんものなら、しろが出ても${target}は生きてるから、きつねじゃないよね？`,
-  max:`${seer}が真なら話は簡単だ。白が出た${target}が生きている。狐じゃない。`,
-  cortes:`${seer}が真の場合に限りますが、${target}は白判定のあとも生存しています。妖狐は除けますね。`,
-  zaemon:`${seer}が真なら、白を受けて生きておる${target}は狐ではなかろう。`,
-  yamato:`${target}の白が本物なら、生きている以上、狐ではない。${seer}を信じる場合の話だ。`,
-  henry:`${seer}が本物だったら……白を出された${target}はまだいるし、狐じゃない、と思う。`,
-  dominic:`${seer}が本物なら、${target}は白が出ても生きてんだ。狐ならそうはいかねえだろ。`,
-  pattino:`${seer}が本物なら、${target}って白出てからも普通にいるじゃん。狐じゃなくない？`,
-  makimura:`${target}は白が出ても生きてる。${seer}が真なら狐は切れるね。`,
-  rixis:`${seer}を真と置くなら、${target}は白判定後も生存。妖狐の線はない。`,
-  wanunu_iii:`${seer}がほんものなら、${target}はしろでも生きてるぞ。きつねじゃないな！`,
-  naminami:`${seer}が本物なら、${target}は白のあとも生きています！ それなら狐じゃないですね。`
+  joshua:`${target}、白を出されたあとも生きてるよね。${seer}の占いが本物なら、狐じゃないね。`,
+  geode:`${target}は白が出たあともここにいるだろう？ ${seer}の占いが本物なら、狐からは外してよさそうだねえ。`,
+  albert:`${target}は${seer}の白が出たあとも生きている。その占いが本物なら、妖狐ではない。`,
+  momiji:`${target}、白が出たあともピンピンしてるよな！ ${seer}の占いが本物なら、狐じゃないぞ。`,
+  kaede:`……${target}、白を出されたあとも生きてるよね。${seer}の占いが本物なら、狐じゃないと思う。`,
+  francois:`${target}は白が出たあとも生きているね。${seer}の占いが本物なら、狐の線は消えるよ。`,
+  melbon:`${target}は、白が出たあともご無事です。${seer}の占いが本物なら、妖狐ではありませんね。`,
+  milk:`${target}、しろって言われたあとも生きてるね。${seer}のうらないがほんものなら、きつねじゃないよ。`,
+  max:`${target}に白が出たけど、まだ生きてる。${seer}の占いが本物なら、狐ではないね。`,
+  cortes:`${target}は白が出たあとも生きていらっしゃいます。${seer}の占いが本物なら、妖狐ではありませんね。`,
+  zaemon:`${target}は白が出たあとも生きておる。${seer}の占いが本物なら、狐ではなかろう。`,
+  yamato:`${target}は白が出たあとも生きている。${seer}の占いが本物なら、拙者は狐の候補から外す。`,
+  henry:`あの……${target}は白が出たあとも生きてるよね。${seer}の占いが本物だったら、狐じゃないと思う。`,
+  dominic:`${target}、白が出たあとも生きてんだろ。${seer}の占いが本物なら、狐じゃねえよな。`,
+  pattino:`${target}って、白が出たあとも生きてるじゃん。${seer}の占いが本物なら、狐はないっしょ。`,
+  makimura:`${target}は白を出されたあとも生きている。${seer}の占いが本物なら、狐の線は消えるな。`,
+  rixis:`${target}は白が出たあとも生きてる。${seer}の占いが本物なら、狐の線はない。`,
+  wanunu_iii:`${target}は、しろっていわれたあとも生きてるぞ。${seer}のうらないがほんものなら、きつねじゃないな！`,
+  naminami:`${target}は、白が出たあとも生きてますよね。${seer}の占いが本物なら、狐じゃないです！`
  };
  return lines[id]||lines.joshua;
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.13</title>
+<title>個人用人狼アプリ v2.20.0-quality9.14</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -10827,7 +10827,7 @@ discussionText=(p,c)=>{
  }
  if(c.command==='trust'&&!c.replyTo){
   const name=morningName(p,c.subjectId),reason=q84Reason(p,c);
-  return q911OwnWhiteTrust(p,c,reason,state,morningName)??(q874TrustVoice(p.characterId,name)+(reason?reason.replace(/。$/,'')+(/[！？]$/.test(reason)?'':'。'):''));
+  return q914ConfirmedKeep(p,c,reason,morningName)??q911OwnWhiteTrust(p,c,reason,state,morningName)??(q874TrustVoice(p.characterId,name)+(reason?reason.replace(/。$/,'')+(/[！？]$/.test(reason)?'':'。'):''));
  }
  return q85Text(p,c);
 };
@@ -10841,6 +10841,17 @@ function q911OwnWhiteTrust(p,c,reason,context,nameFor){
  return p.characterId==='naminami'
   ?`ワタシ、${name}には白を出しましたし、もう少しお話を聞いてみたいです。今日は残しませんか？`
   :`俺は${name}に白を出してる。今日吊るのは早いぜ。もう少し話を聞こうじゃねえか。`;
+}
+// Join an existing, public confirmation to the keep request only when they name the same person.
+function q914ConfirmedKeep(p,c,reason,nameFor){
+ if(c.command!=='trust'||c.replyTo!=null||!reason||!Number.isInteger(c.subjectId)||!['dominic','albert'].includes(p.characterId))return null;
+ const t=c.topicForReason||c.topic||{targetId:c.subjectId,details:{evidence:c.evidence||[]}};
+ const e=(t.details?.evidence||[]).find(x=>x.type==='publicRoleConfirmation'&&x.visibility==='public');
+ const role=e?.snapshot?.role;
+ if(t.targetId!==c.subjectId||e?.snapshot?.playerId!==c.subjectId||!['seer','medium','knight'].includes(role))return null;
+ const selected=q909ConfirmedRoleReason(p,t,`公開情報で真${morningRoleLabel(role)}と確定している`,nameFor);
+ if(!selected||reason!==naturalConversationText(selected))return null;
+ return selected+'。'+(p.characterId==='dominic'?'今日は吊らずに、もう少し話を聞こうじゃねえか。':'今日は処刑候補から外し、発言をもう少し聞きたい。');
 }
 // Compare only what the same COM actually told everyone today, not unpublished candidates.
 function q875StandaloneTrust(c){return c?.command==='trust'&&c.replyTo==null&&Number.isInteger(c.subjectId);}

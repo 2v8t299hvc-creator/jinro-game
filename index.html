@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.92</title>
+<title>個人用人狼アプリ v2.20.0-quality8.93</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.92">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.93">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9000,8 +9000,57 @@ discussionText=(observer,c)=>{
 function q84Event(id){return state.discussion?.events.find(e=>e.id===id);}
 function q84Evidence(c){return c.evidence||c.topic?.details?.evidence||c.topicForReason?.details?.evidence||[];}
 function q84Young(p){return ['milk','wanunu_iii'].includes(p.characterId);}
+// Quote a reported color as someone's claim, not as a proven identity or extra endorsement.
+function q894OpinionReport(p,c,context,proposition){
+ const t=c.topic||c.topicForReason;
+ if(!t||!['basicTrust','basicSuspect'].includes(t.variant)||!['suspect','trust','answer'].includes(c.command)||
+  (c.command==='answer'&&c.variant!=='positionAnswer')||String(t.details?.certainty||'').startsWith('confirmed'))return null;
+ const subject=t.targetId;
+ if(subject!==c.subjectId||context.phase!=='day'||subject===p.id)return null;
+ const prop=proposition(c);
+ if(prop.issue!=='wolf'||!['affirm','deny'].includes(prop.direction))return null;
+ const evidence=c.evidence||t.details?.evidence||[];
+ if(evidence.some(e=>e.roleTrust?.status==='true'||['confirmedWolfResult','publicRoleConfirmation','publicConfirmedVillage','publicBreakdown','publicBehaviorObservation','confirmedResultMatch','hypothesisResultMatch'].includes(e.type)))return null;
+ const records=context.publicRecords?.seerResults||[],isPublic=x=>x?.visibility==null||x.visibility==='public';
+ const reports=evidence.filter(e=>['hypothesisResult','reportedResult','seerWhite','seerBlack'].includes(e.type))
+  .flatMap(e=>{
+   const src=e.source,r=src?.snapshot,row=records[src?.index];
+   return src?.collection==='seerResults'&&Number.isInteger(src.index)&&r&&row&&[e,src,r,row].every(isPublic)&&
+    r.targetId===subject&&Number.isInteger(r.day)&&r.day>=1&&r.day<=context.day&&typeof r.black==='boolean'&&
+    JSON.stringify(row)===JSON.stringify(r)&&context.players.some(player=>player.id===r.seerId)?[r]:[];
+  });
+ if(!reports.length||reports.some(r=>r.seerId===p.id)||reports.some(r=>r.black!==(prop.direction==='affirm')))return null;
+ return reports.slice().sort((a,b)=>b.day-a.day||a.seerId-b.seerId)[0];
+}
+function q894OpinionReportVoice(id,{seer,target,black}){
+ const color=black?'黒':'白',plain=black?'くろ':'しろ',r=`${seer}が${target}に出した${color}`;
+ const lines={
+  joshua:`${r}も、そう思った理由の一つだよ`,
+  geode:`${seer}が${target}に${color}って言ってただろう。あれは気になるねえ`,
+  albert:`根拠にしたのは${r}だ。あくまで報告として扱う`,
+  momiji:`${seer}が${target}に${color}を出してたからな！ あの結果も見てるぞ`,
+  kaede:`……${r}が、僕は引っかかってる`,
+  francois:`${r}を、今は判断の材料にしているよ`,
+  melbon:`${r}も見たうえでの意見です。判定だけで決めつけてはいません`,
+  milk:`${seer}が${target}に${plain}って言ってたよね。ぼく、あれも考えたんだ`,
+  max:`${r}が一つの手がかりだよ。結果そのものと僕の読みは分けてね`,
+  cortes:`${seer}が${target}に${color}と報告しました。その判定を材料としました`,
+  zaemon:`${r}も、儂は見過ごしたくないのう`,
+  yamato:`${r}を、拙者は判断の一つに入れた`,
+  henry:`${seer}が${target}に${color}って言ってたでしょ……僕はあれも気になったんだ`,
+  dominic:`${r}だ。聞いてなかったことにはできねえだろ`,
+  pattino:`${seer}が${target}に${color}出してたじゃん？ 俺、あれも見て言ってる`,
+  makimura:`${r}が理由の一つだ。誰が言った結果かは分けて考えてる`,
+  rixis:`${r}。今の見方には、その報告も入っているよ`,
+  wanunu_iii:`${seer}が${target}に${plain}って言ってたぞ。ぼく、それも見たんだ`,
+  naminami:`${r}を聞いて、ワタシはこう考えたんです！`
+ };
+ return lines[id]||lines.joshua;
+}
 function q84Reason(p,c){
  const evidence=q84Evidence(c),topic=c.topic||c.topicForReason;
+ const report=state&&q894OpinionReport(p,c,state,e=>discussionProposition(e));
+ if(report)return q894OpinionReportVoice(p.characterId,{seer:morningName(p,report.seerId),target:morningName(p,report.targetId),black:report.black});
  if(evidence.some(e=>e.type==='subjectiveIntuition')&&!evidence.some(e=>e.source?.snapshot||e.type==='publicBehaviorObservation'))return p.characterId==='wanunu_iii'?'なんとなく、ひっかかるぞ':p.characterId==='milk'?'なんか、へんな感じがするんだ':p.characterId==='momiji'?'なんか引っかかるんだ':'なんとなく、引っかかった';
  if(q84Young(p)||p.characterId==='momiji'){
   const intuition=evidence.find(e=>e.type==='subjectiveIntuition');
@@ -9072,7 +9121,7 @@ function q84OpinionText(p,c){
  naminami:()=>role?`私は${n}が本物だと思います！`:doubt?`${n}が怪しいと考えています！`:`${n}は狼ではなさそうです！`
  };
  const reason=q84Reason(p,c);if(!reason)return null;
- return (lines[p.characterId]||(()=>claim+'。'))()+reason.replace(/。$/,'')+'。';
+ return (lines[p.characterId]||(()=>claim+'。'))()+reason.replace(/。$/,'')+(/[！？]$/.test(reason)?'':'。');
 }
 function q84Summary(c){
  const refs=(c.summaryIds||[]).map(q84Event).filter(Boolean);
@@ -10381,11 +10430,11 @@ discussionText=(p,c)=>{
  if((t?.details?.assessment)?.kind==='appropriateAnswer')return q84AssessmentText(p,t.details.assessment)||'';
  if(c.command==='trust'&&!c.replyTo&&t?.variant==='grayBehavior'){
   const reason=q84Reason(p,c);
-  if(reason)return reason.replace(/。$/,'')+'。'+q874TrustVoice(p.characterId,morningName(p,c.subjectId));
+  if(reason)return reason.replace(/。$/,'')+(/[！？]$/.test(reason)?'':'。')+q874TrustVoice(p.characterId,morningName(p,c.subjectId));
  }
  if(c.command==='trust'&&!c.replyTo){
   const name=morningName(p,c.subjectId),reason=q84Reason(p,c);
-  return q874TrustVoice(p.characterId,name)+(reason?reason.replace(/。$/,'')+'。':'');
+  return q874TrustVoice(p.characterId,name)+(reason?reason.replace(/。$/,'')+(/[！？]$/.test(reason)?'':'。'):'');
  }
  return q85Text(p,c);
 };

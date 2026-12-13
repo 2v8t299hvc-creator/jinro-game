@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.12</title>
+<title>個人用人狼アプリ v2.20.0-quality9.13</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -8463,7 +8463,9 @@ function q895PublicWhite(source,c,context,killsFox){
  }
  return null;
 }
-function q895WhiteFoxVoice(id,{seer,target}){
+function q895WhiteFoxVoice(id,{seer,target,ownReport=false}){
+ // A claim about one's own result is the speaker's viewpoint, not a public confirmation.
+ if(id==='rixis'&&ownReport)return `${target}には俺が白を出した。そのあとも生きてる。俺から見れば、狐の線はないよ。`;
  const lines={
   joshua:`${target}、白を出されたあとも生きてるよね。${seer}の占いが本物なら、狐じゃないね。`,
   geode:`${target}は白が出たあともここにいるだろう？ ${seer}の占いが本物なら、狐からは外してよさそうだねえ。`,
@@ -8488,7 +8490,7 @@ function q895WhiteFoxVoice(id,{seer,target}){
  return lines[id]||lines.joshua;
 }
 const quality4DiscussionText=discussionText;
-discussionText=(observer,c)=>{if(c.variant==='blackQualification'){const f=q4PolicyOf(c),r=f.publicGrounds.find(e=>e.type==='reportedResult');return `${q4Name(observer,c.recipientId)}、${q4Name(observer,r.source.snapshot.seerId)}が真と決まっていない以上、その黒だけで${q4Name(observer,f.targets[0])}を処刑するのは早い。占い師の信用と、本人の説明を比べたい。`;}const summary=c.topic?.details?.boardSummary;if(!summary){let text=quality4DiscussionText(observer,c);if(c.variant==='semanticSupplement'){const source=readPublicDiscussionLog().publicReplies.get(c.replyTo),white=q895PublicWhite(source,c,state,divinationKillsFox);if(white){const status=buildSpeechPublicInformation().roles.roles.seer[white.seerId]?.status;if(status!=='true'&&status!=='broken')text=q895WhiteFoxVoice(observer.characterId,{seer:q4Name(observer,white.seerId),target:q4Name(observer,c.subjectId)});}}return text;}
+discussionText=(observer,c)=>{if(c.variant==='blackQualification'){const f=q4PolicyOf(c),r=f.publicGrounds.find(e=>e.type==='reportedResult');return `${q4Name(observer,c.recipientId)}、${q4Name(observer,r.source.snapshot.seerId)}が真と決まっていない以上、その黒だけで${q4Name(observer,f.targets[0])}を処刑するのは早い。占い師の信用と、本人の説明を比べたい。`;}const summary=c.topic?.details?.boardSummary;if(!summary){let text=quality4DiscussionText(observer,c);if(c.variant==='semanticSupplement'){const source=readPublicDiscussionLog().publicReplies.get(c.replyTo),white=q895PublicWhite(source,c,state,divinationKillsFox);if(white){const status=buildSpeechPublicInformation().roles.roles.seer[white.seerId]?.status;if(status!=='true'&&status!=='broken')text=q895WhiteFoxVoice(observer.characterId,{seer:q4Name(observer,white.seerId),target:q4Name(observer,c.subjectId),ownReport:white.seerId===observer.id});}}return text;}
  const s=summary.data,n=id=>q4Name(observer,id);let text;
  if(summary.kind==='board'){text=`生存は${s.livingCount}人。毎晩1人襲撃で減るなら、処刑はあと${s.slots}回くらい。${s.countsKnown?'公開配役と確定情報から残る人外の上限は'+s.hostileUpper+'人だ。':'公開配役が記録されていないので、人外数の上限は計算できない。'}平和や呪殺、猫又の道連れで回数は変わる。`;const claims=['seer','medium','knight','cat'].map(role=>({role,n:s.players.filter(p=>p.alive&&p.claimed===role).length})).filter(p=>p.n);if(claims.length)text+=claims.map(p=>`${morningRoleLabel(p.role)}COは${p.n}人`).join('、')+'。';}
  else if(summary.kind==='night'){if(s.night.peace)text=s.night.peaceCauses.includes('guard')&&s.night.peaceCauses.includes('foxAttack')?'今日は平和だね。護衛成功か、妖狐への襲撃が考えられる。誰が守られたかはまだ分からない。':s.night.peaceCauses.includes('guard')?'今日は平和だね。この配役なら護衛成功を考えたい。襲撃先は分からない。':'今日は死体が出ていない。原因はまだ判断できない。';else {const descriptions=s.night.combinations.map(c=>c.attack==='cat'?(c.foxDeaths?'呪殺と猫又襲撃・狼道連れ':'猫又襲撃と人狼道連れ'):c.foxDeaths?(c.attack==='ordinary'?'呪殺と通常襲撃':'呪殺だけで襲撃死なし'):'通常襲撃');text=`今朝は${s.deathIds.length}人が死亡している。${descriptions.length?descriptions.join('、')+'が成立する。':'この情報だけでは内訳を絞れない。'}${s.night.catPairCertain?'他の死因が成立しないので、この2人は猫又と人狼の組み合わせだ。':s.night.combinations.length>1?'まだ内訳は確定しない。':''}${(s.counts.cat||0)>0&&!s.night.catCoRequested?'猫又のCOを求めて確かめたい。提案だけでは不在と分からない。':''}`;}}

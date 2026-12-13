@@ -34,3 +34,11 @@ test('only the fox conclusion is conditional, not the observable survival',()=>{
   assert.doesNotMatch(x.slice(0,i),/なら|狐|きつね/);
  }
 });
+
+test('Rixis distinguishes his own public white from another claimant’s report without claiming public certainty',()=>{
+ const fromSelf=voice('rixis',{seer:'俺',target:'コルテス',ownReport:true});
+ assert.equal(fromSelf,'コルテスには俺が白を出した。そのあとも生きてる。俺から見れば、狐の線はないよ。');
+ assert.doesNotMatch(fromSelf,/真確定|村視点|俺の占いが本物なら/);
+ assert.equal(voice('rixis',{seer:'ドミニク',target:'ジオード',ownReport:false}),'ジオードは白が出たあとも生きてる。ドミニクの占いが本物なら、狐の線はない。');
+ assert.match(html,/if\(white\)\{const status=.*?if\(status!=='true'&&status!=='broken'\)text=q895WhiteFoxVoice\(.*?ownReport:white\.seerId===observer\.id/);
+});

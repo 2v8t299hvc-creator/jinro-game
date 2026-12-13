@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.94</title>
+<title>個人用人狼アプリ v2.20.0-quality8.95</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.94">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.95">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -10407,11 +10407,44 @@ function q876ClarifyVoice(id,name){
   default:return `${name}を占ってほしいな。判断の材料をもう一つ増やしたい。`;
  }
 }
+function q896UnreportedProposal(p,c,context){
+ const topic=c?.topic||c?.topicForReason,id=c?.subjectId;
+ const isPublic=x=>x?.visibility==null||x.visibility==='public';
+ if(context.phase!=='day'||c?.command!=='propose'||topic?.variant!=='divinationProposal85'||
+   topic.targetId!==id||topic.details?.reason85!=='clarifyView'||id===p.id||
+   c.day!=null&&c.day!==context.day||!isPublic(c)||!isPublic(topic))return false;
+ if(!context.players.some(x=>x.id===id&&x.alive&&!x.claimed))return false;
+ return !context.publicRecords?.seerResults?.some(r=>r?.targetId===id&&isPublic(r)&&typeof r.black==='boolean'&&Number.isInteger(r.day)&&r.day>=1&&r.day<=context.day);
+}
+function q896UnreportedVoice(id,name){
+ const lines={
+  joshua:name+'の占い結果、まだ誰からも聞いてないよね。今夜見てもらえないかな。',
+  geode:'まだ誰も'+name+'に白も黒も出してないだろう？ そこを占ってみないかい。',
+  albert:name+'には、まだ公開の占い結果がない。今夜の候補に挙げたい。',
+  momiji:name+'はまだ白も黒も出てないよな！ 今夜、占ってくれよ。',
+  kaede:'……'+name+'の占い、まだ聞いてないよね。そこを見てもらえたらと思う。',
+  francois:name+'の白黒は、まだ誰からも聞いていないね。今夜見てもらうのはどうかな。',
+  melbon:name+'の占い結果はまだ伺っていませんね。今夜お願いできますか。',
+  milk:name+'のしろもくろも、まだ聞いてないよね。うらなってほしいな！',
+  max:name+'にはまだ白も黒も出ていないだろう。僕なら今夜はそこを調べてほしいね。',
+  cortes:name+'には、まだ占いの報告がございません。今夜の判定をお願いしたく存じます。',
+  zaemon:name+'の判定はまだ出ておらぬな。今夜占ってはどうじゃ。',
+  yamato:name+'の白黒はまだ聞いていない。今夜はそこを占う案を出そう。',
+  henry:'あの……'+name+'の結果、まだ聞いてないよね。今夜、見てもらってもいいかな。',
+  dominic:'誰も'+name+'に白も黒も出してねえよな。だったら今夜はそこを占ってほしいぜ。',
+  pattino:name+'って白も黒もまだ出てないじゃん？ 今夜見てもらわない？',
+  makimura:'今夜なら'+name+'を推す。まだ一つも占い結果が出てないからな。',
+  rixis:name+'への報告はまだない。今夜はそこを占って確かめたい。',
+  wanunu_iii:name+'のしろもくろも、まだ聞いてないぞ。こんやはそこをうらなってほしいぞ！',
+  naminami:name+'の占い結果、まだ誰からも聞いていません！ 今夜見ていただけませんか？'
+ };
+ return lines[id]||lines.joshua;
+}
 function q85DivinationText(p,c){
  if(!q85Allowed(c))return '';
  const specific=q844DivinationText(p,c);if(specific)return specific;
  const name=morningName(p,c.subjectId),reason=(c.topic||c.topicForReason)?.details?.reason85,young=q84Young(p);
- if(reason==='clarifyView')return q876ClarifyVoice(p.characterId,name);
+ if(reason==='clarifyView')return q896UnreportedProposal(p,c,state)?q896UnreportedVoice(p.characterId,name):q876ClarifyVoice(p.characterId,name);
  const why=reason==='compareResults'?(young?'占いの人たちの答えがちがうから、たしかめたい':'占い結果が割れているので、比べる材料を増やしたい'):reason==='checkSuspicion'?(young?'あやしいと思ってるから、たしかめたい':'疑っているので、色を確かめたい'):reason==='lookForFox'?(young?'きつねかどうか、たしかめたい':'狐を狙って調べたい'):(young?'この人のこと、はっきりさせたい':'この人への見方をはっきりさせたい');
  const proposals={joshua:`${name}を占ってほしいな。`,geode:`${name}を占ってみないかい？`,albert:`${name}の占いを提案する。`,momiji:`${name}を占ってくれよ！`,kaede:`${name}を占ってもらえたらと思う。`,francois:`${name}を占っていただけないかな。`,melbon:`${name}の占いをお願いしたいですね。`,milk:`${name}をうらなってほしいな！`,max:`${name}を占ってみるべきじゃないか。`,cortes:`${name}の占いをお願いしたく存じます。`,zaemon:`${name}を占ってはどうじゃ。`,yamato:`${name}を占う案を出そう。`,henry:`${name}を占ってもらってもいいかな。`,dominic:`${name}を占ってほしいぜ！`,pattino:`${name}、占ってみたらどう？`,makimura:`${name}を占ってみないか。`,rixis:`${name}を占って確かめたい。`,wanunu_iii:`${name}を、うらなってほしいぞ。`,naminami:`${name}を占ってみませんか？`};
  return (proposals[p.characterId]||proposals.joshua)+why+(p.characterId==='wanunu_iii'?'ぞ。':young?'んだ。':'。');

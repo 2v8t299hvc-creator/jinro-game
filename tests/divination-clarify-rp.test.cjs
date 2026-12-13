@@ -2,7 +2,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const html=fs.readFileSync('index.html','utf8');
 const start=html.indexOf('function q876ClarifyVoice('),end=html.indexOf('// This is a tactical hold',start);
 const {voice,render}=vm.runInNewContext(html.slice(start,end)+';({voice:q876ClarifyVoice,render:q85DivinationText})',
- {q85Allowed:c=>c.valid,q844DivinationText:(_,c)=>c.exact||'',morningName:()=> '候補者',q84Young:()=>false});
+ {state:{phase:'day',day:1,players:[]},q85Allowed:c=>c.valid,q844DivinationText:(_,c)=>c.exact||'',morningName:()=> '候補者',q84Young:()=>false});
 test('19 distinct requests for a clarifying divination add no claimed roles, reports or nonexistent evidence',()=>{
  const ids=['kaede','momiji','melbon','milk','wanunu_iii','joshua','geode','albert','francois','max','cortes','zaemon','yamato','henry','dominic','pattino','makimura','rixis','naminami'];
  const lines=ids.map(characterId=>render({characterId,get role(){throw Error('read hidden role')}},{valid:true,topic:{details:{reason85:'clarifyView'}}}));

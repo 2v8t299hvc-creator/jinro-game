@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.00</title>
+<title>個人用人狼アプリ v2.20.0-quality9.01</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality9.00">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality9.01">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -8709,6 +8709,32 @@ function q89ExecutionReason(observer,f,name){
  }
  return pick;
 }
+// Different characters compare the same public claims by asking for different evidence.
+function q901CompareSeerVoice(id,domain){
+ const plans={
+  joshua:['占いを名乗った人に、どの発言を見て占い先を選んだか聞きたいな。','その答えも聞いて、今日の吊り先は考えよう。'],
+  geode:['占いの結果ってのは、出す前の話とつなげて見たいねえ。どこが気になって占ったんだい？','吊りを決めるのは、そのあとでいいだろう。'],
+  albert:['占い結果と、占い先を選んだ理由を分けて並べてくれ。','根拠を比較してから処刑先を選ぶ。'],
+  momiji:['占いの人に聞こうぜ！ いつからその相手が気になってたんだ？','今日はその話も聞いて吊り先を決めたいぞ。'],
+  kaede:['……占いの人、そこを見た理由だけでも聞いていい？ 色だけだと、僕は決めきれない。','吊りの話は、聞いてからにしたいな。'],
+  francois:['占いの結果だけでなく、ほかの候補ではなくその相手を見た理由も聞きたいね。','僕ならそれを聞いてから、今日の処刑を考えるよ。'],
+  melbon:['占いを名乗った皆さまに、結果と、選んだ相手のどこが気にかかったのかを順に伺いたいです。','本日の処刑先は、その説明を聞いてから考えましょう。'],
+  milk:['うらないの人、なんでその人を見たの？ ぼく、しろとかくろだけじゃわかんないよ。','それも聞いて、きょうどうするか考えたいな。'],
+  max:['占い候補の結果は並べよう。それと、その相手を見たら何が分かると思ったのか、聞いていいかな。','そこまで比べてから処刑先を選びたい。'],
+  cortes:['占いの判定だけでなく、お相手の発言のうち、特に気に留めたところをお聞かせください。','その説明を踏まえ、本日の処刑先を検討したく存じます。'],
+  zaemon:['占いの結果だけを聞いて決める気はないぞ。なぜその者を先に見たか、申してみよ。','儂はそれから、今日の吊り先を考える。'],
+  yamato:['占いを名乗る者の話を比べよう。判定を聞く前から、気になっていた発言はあるか。','それを聞かずに今日の処刑先は決めぬ。'],
+  henry:['あの、占いの色だけで決めたくないんだ。占われた人は、理由を聞いてどう思う……？','その人の話も聞いてから、処刑先を考えたいな。'],
+  dominic:['占いの色を言うだけじゃ足りねえな。何を見て、そいつを選んだか言ってくれよ。','吊り先を絞るのはそこからだろ。'],
+  pattino:['占いの一覧だけ見ても迷うじゃん？ それぞれ、どの話が引っかかったか教えてよ。','吊り先はその話を聞いたあとでよくない？'],
+  makimura:['占い候補の言葉を追い直したい。結果が出る前から同じところを疑っていたか、そこを確認しよう。','俺はそのうえで、今日の処刑先を考える。'],
+  rixis:['占い結果と発言を照らし合わせたい。占った相手を、何を確かめるために選んだか聞かせてくれ。','それから今日の処刑先を決めよう。'],
+  wanunu_iii:['うらないの人、どのはなしをきいてその人にきめたんだ？ ぼく、りゆうもきくぞ。','きょうつる人は、それからかんがえるぞ。'],
+  naminami:['占いの答えと、調べる前にどんな疑問があったか、両方お聞きしたいです！','それを聞いてから、今日の処刑先を皆さんと考えたいです。']
+ };
+ const t=plans[id]||plans.joshua;
+ return t[0]+(domain==='execution'?t[1]:'');
+}
 const q8PreviousFlow=q4FlowSentence;
 q4FlowSentence=(observer,f)=>{
  const n=id=>q4Name(observer,id),b=q4State().boards[f.boardId]?.facts;
@@ -8718,7 +8744,7 @@ q4FlowSentence=(observer,f)=>{
  const reason=b?.confirmed.some(c=>c.role==='cat')?(polite?'真と分かった猫は候補から外しましょう。':'真と分かった猫は候補から外そう。'):simple?(observer.characterId==='milk'?'でも、ほんもののねこなら、だれかがまきこまれるよ。':'でも、ほんもののねこなら、だれかがまきこまれるぞ。'):(b&&b.claims.filter(c=>c.role==='cat').length>(b.counts.cat||0)?(polite?'偽物は混じっていますが、真猫なら道連れも出ます。':'偽物は混じっているが、真猫なら道連れも出る。'):(polite?'ただし、真猫なら道連れも出ます。':'ただし、真猫なら道連れも出る。'));
  return (lines[observer.characterId]||lines.joshua)+reason;
  }
- if(f.action==='seerCompare')return f.domain==='execution'?'今日は占い候補の結果と説明を比べて、処刑先を考えたい。':'まず占い候補の結果と説明を比べたい。';
+ if(f.action==='seerCompare')return q901CompareSeerVoice(observer.characterId,f.domain);
  if(f.action==='broken')return `${f.targets.map(n).join('・')}は破綻している。今日は処刑候補として優先したい。`;
  if(f.action==='gray')return q89ExecutionReason(observer,f,n);
  if(f.action==='guardSeer'&&!(observer.claimed==='seer'&&f.targets.includes(observer.id)))return `${f.targets.length===1?n(f.targets[0]):'占い候補'}を護衛候補として優先したい。${b?.missingEnabled&&!b.missingExcludedRoles?.includes('seer')?'占い師の役欠けはあり得る。':'次の占い結果を残したい。'}`;

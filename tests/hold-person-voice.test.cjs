@@ -9,5 +9,5 @@ test('19 independent voices request a hearing, never certify the subject',()=>{
  assert.match(voice('kaede','P'),/^……/);assert.match(voice('yamato','P'),/拙者/);assert.match(voice('dominic','P'),/じゃねえか/);
 });
 test('only standalone trust is voiced here and the public reason remains appended',()=>{
- assert.match(html,/if\(c.command==='trust'&&!c.replyTo\)\{\s+const name=morningName\(p,c.subjectId\),reason=q84Reason\(p,c\);\s+return q874TrustVoice\(p.characterId,name\)\+\(reason\?/);
+ assert.match(html,/if\(c.command==='trust'&&!c.replyTo\)\{\s+const name=morningName\(p,c.subjectId\),reason=q84Reason\(p,c\);\s+return q911OwnWhiteTrust\(p,c,reason,state,morningName\)\?\?\(q874TrustVoice\(p.characterId,name\)\+\(reason\?/);
 });

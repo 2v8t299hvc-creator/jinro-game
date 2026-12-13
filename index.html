@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.10</title>
+<title>個人用人狼アプリ v2.20.0-quality9.11</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -10803,10 +10803,21 @@ discussionText=(p,c)=>{
  }
  if(c.command==='trust'&&!c.replyTo){
   const name=morningName(p,c.subjectId),reason=q84Reason(p,c);
-  return q874TrustVoice(p.characterId,name)+(reason?reason.replace(/。$/,'')+(/[！？]$/.test(reason)?'':'。'):'');
+  return q911OwnWhiteTrust(p,c,reason,state,morningName)??(q874TrustVoice(p.characterId,name)+(reason?reason.replace(/。$/,'')+(/[！？]$/.test(reason)?'':'。'):''));
  }
  return q85Text(p,c);
 };
+// Restyle only the speaker's existing white-report reason, never add a reason or change the stance.
+function q911OwnWhiteTrust(p,c,reason,context,nameFor){
+ if(c.command!=='trust'||c.replyTo!=null||!['naminami','dominic'].includes(p.characterId)||!reason)return null;
+ const name=nameFor(p,c.subjectId),self=p.characterId==='naminami'?'私':'俺';
+ if(![`${self}の占い結果では、${name}に白が出ている`,`${self}が報告した占い結果では、${name}に白が出ている`].includes(reason))return null;
+ const row=q899ReasonRecord(q84Evidence(c).filter(e=>e.source?.snapshot?.seerId===p.id&&e.source.snapshot.black===false),c.subjectId,context);
+ if(!row)return null;
+ return p.characterId==='naminami'
+  ?`ワタシ、${name}には白を出しましたし、もう少しお話を聞いてみたいです。今日は残しませんか？`
+  :`俺は${name}に白を出してる。今日吊るのは早いぜ。もう少し話を聞こうじゃねえか。`;
+}
 // Compare only what the same COM actually told everyone today, not unpublished candidates.
 function q875StandaloneTrust(c){return c?.command==='trust'&&c.replyTo==null&&Number.isInteger(c.subjectId);}
 function q875TrustRepeat(p,c,heard,day,text,changed){

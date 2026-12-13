@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.96</title>
+<title>個人用人狼アプリ v2.20.0-quality8.97</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.96">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.97">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -5272,6 +5272,13 @@ function morningName(observer,id){
 
 function morningRoleLabel(role){return ({seer:"占い師",medium:"霊媒師",knight:"騎士"})[role]||"役職";}
 // 理由は公開の構造記録から再構成。details.reasonの自由文・私的判断文は使わない。
+// A direct result can support a view of the person actually examined, not another player.
+function q898MatchingReasonReport(topic,e){
+  const src=e.source,row=src?.snapshot;
+  if(!row||!['seerResults','mediumResults'].includes(src.collection))return true;
+  if(!Number.isInteger(topic.targetId)||topic.details?.role||['roleTruth','roleFalse'].includes(topic.variant))return true;
+  return row.targetId===topic.targetId;
+}
 function morningReason(observer,topic){
   const d=topic.details,evidence=copyPublicSpeechEvidence(d.evidence||[]),name=id=>morningName(observer,id);
   const broken=evidence.find(e=>e.type==="publicBreakdown");
@@ -5297,12 +5304,14 @@ function morningReason(observer,topic){
   if(fox)return `${fox.roleTrust.status==="true"?"真確定した":"真寄りに見ている"}${name(fox.source.snapshot.seerId)}に占われた後も生きている`;
   const own=q6OwnPublishedResult(observer,topic);
   if(own)return `${CONVERSATION_FIRST_PERSON[observer.characterId]||'僕'}の占い結果では、${name(own.targetId)}に${own.black?'黒':'白'}が出ている`;
-  const result=evidence.filter(e=>e.source?.snapshot&&(e.source.snapshot.seerId!=null||e.source.snapshot.mediumId!=null))
+  const result=evidence.filter(e=>q898MatchingReasonReport(topic,e)&&e.source?.snapshot&&(e.source.snapshot.seerId!=null||e.source.snapshot.mediumId!=null))
     .sort((a,b)=>Math.abs(b.delta||0)-Math.abs(a.delta||0))[0];
   if(result){
     const r=result.source.snapshot;
     if((r.seerId??r.mediumId)===observer.id)return `${CONVERSATION_FIRST_PERSON[observer.characterId]||"僕"}が報告した${r.seerId!=null?"占い":"霊媒"}結果では、${name(r.targetId)}に${r.black?"黒":"白"}が出ている`;
     const prefix=result.type==="confirmedWolfResult"||result.roleTrust?.status==="true"?"真確定した":"真寄りに見ている";
+    if(Number.isInteger(topic.targetId)&&!d.role&&r.targetId===topic.targetId)
+      return `${prefix}${name(r.seerId??r.mediumId)}が${name(r.targetId)}に${r.black?"黒":"白"}を出している`;
     return `${prefix}${name(r.seerId??r.mediumId)}から${r.black?"黒":"白"}が出ている`;
   }
   return null;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.11</title>
+<title>個人用人狼アプリ v2.20.0-quality9.12</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -10773,6 +10773,25 @@ function q907OpenSeerQuestion(id,to){
  };
  return questions[id]||questions.joshua;
 }
+// Rephrase the role scope only when this actually answers a public question about seer claimants.
+function q912SeerAnswerVoice(p,c,line,question,nameFor){
+ const topic=c.topicForReason,t=question?.topicForReason||question?.topic;
+ if(c.command!=='answer'||c.variant!=='positionAnswer'||!['roleTruth','roleFalse'].includes(topic?.variant)||
+    topic.details?.role!=='seer'||question?.id!==c.replyTo||question?.command!=='question'||
+    question.variant!=='positionQuestion'||question.speakerId!==c.recipientId||question.recipientId!==p.id||
+    ![undefined,null,'public'].includes(question.visibility)||t?.details?.requestedRole85!=='seer')return line;
+ const to=nameFor(p,c.recipientId)+'、',target=nameFor(p,topic.targetId);
+ const lead=[to+'占い師でしたら、',to+'占い師なら、'].find(prefix=>line?.startsWith(prefix));
+ if(!lead)return line;
+ const tail=line.slice(lead.length);
+ if(p.characterId==='wanunu_iii'){
+  const negative=target+'が偽物だと思う。',positive=target+'が本物だと思う。';
+  if(topic.variant==='roleFalse'&&tail.startsWith(negative))return to+'うらないって言った人の中なら、ぼくは'+target+'がにせものだと思うぞ。'+tail.slice(negative.length);
+  if(topic.variant==='roleTruth'&&tail.startsWith(positive))return to+'うらないって言った人の中なら、ぼくは'+target+'がほんものだと思うぞ。'+tail.slice(positive.length);
+  return to+'うらないって言った人の中なら、'+tail;
+ }
+ return to+(p.characterId==='cortes'?'占いを名乗った方の中では、':'占いを名乗った人の中なら、')+tail;
+}
 const q85Text=discussionText;
 discussionText=(p,c)=>{
  const purpose=q85Purpose(p,c);if(!purpose)return '';
@@ -10795,7 +10814,10 @@ discussionText=(p,c)=>{
   if(original?.topic?.variant==='divinationProposal85')return `${morningName(p,c.recipientId)}、`+q85DivinationText(p,{...original,topicForReason:null});
  }
  // Current-view questions address the respondent; the answer's opinion is about topicForReason.targetId.
- if(c.variant==='positionAnswer'&&c.topicForReason?.targetId!=null)return q85Text(p,{...c,subjectId:c.topicForReason.targetId});
+ if(c.variant==='positionAnswer'&&c.topicForReason?.targetId!=null){
+  const line=q85Text(p,{...c,subjectId:c.topicForReason.targetId});
+  return q912SeerAnswerVoice(p,c,line,q84Event(c.replyTo),morningName);
+ }
  if((t?.details?.assessment)?.kind==='appropriateAnswer')return q84AssessmentText(p,t.details.assessment)||'';
  if(c.command==='trust'&&!c.replyTo&&t?.variant==='grayBehavior'){
   const reason=q84Reason(p,c);

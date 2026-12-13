@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.08</title>
+<title>個人用人狼アプリ v2.20.0-quality9.09</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -6929,9 +6929,76 @@ function naturalConversationText(text){
  return t;
 }
 function conversationFill(template,values){return template.replace(/\{(\w+)\}/g,(_,key)=>values[key]??'');}
+// Name the person from the public confirmation, not from the addressee of the reply.
+function q909ConfirmedRoleReason(observer,topic,reason,name=morningName,publicLog=()=>readPublicDiscussionLog().publicReplies,day=state?.day){
+ const e=(topic.details?.evidence||[]).find(e=>e.type==='publicRoleConfirmation'&&e.visibility==='public');
+ const id=topic.targetId,role=e?.snapshot?.role;
+ if(!Number.isInteger(id)||!Number.isInteger(e?.snapshot?.playerId)||!['seer','medium','knight'].includes(role))return null;
+ const label=morningRoleLabel(role);
+ if(reason!==`公開情報で真${label}と確定している`)return null; // Do not displace a different reason.
+ const who=name(observer,e.snapshot.playerId);
+ if(!who)return null;
+ const spoken=['milk','wanunu_iii'].includes(observer.characterId)?{seer:'うらないし',medium:'れいばいし',knight:'きし'}[role]:label;
+ if(e.snapshot.playerId!==id){
+  // The vouched-for speaker is not the confirmed role holder. Identify their prior public statement.
+  const events=publicLog(),actor=name(observer,id);
+  const prior=(topic.details.evidence||[]).filter(x=>x.type==='discussionStatement'&&x.visibility==='public')
+   .map(x=>events.get(x.eventId)).find(x=>x&&[undefined,null,'public'].includes(x.visibility)&&x.phase==='day'&&
+    Number.isInteger(x.day)&&x.day>=1&&x.day<=day&&x.speakerId===id&&x.subjectId===e.snapshot.playerId&&
+    x.command==='trust'&&x.proposition?.issue==='roleTrust'&&x.proposition.role===role&&
+    x.proposition.subjectId===e.snapshot.playerId&&x.proposition.direction==='affirm'&&x.proposition.confidence==='certain'&&
+    x.evidence?.some(y=>y.type==='publicRoleConfirmation'&&y.visibility==='public'&&y.snapshot?.role===role&&y.snapshot?.playerId===e.snapshot.playerId));
+  if(!prior||!actor)return ''; // No audible chain; omit the potentially misleading fragment.
+  const cited={
+   joshua:`${actor}は、${who}が本物の${label}だっていう話をちゃんと押さえてたよ`,
+   geode:`${actor}は、${who}が本物の${label}だと分かってることを挙げてたねえ`,
+   albert:`${actor}は、${who}が本物の${label}だという確かな根拠を挙げた`,
+   momiji:`${actor}は、${who}が本物の${label}だって話をちゃんと出してたぞ`,
+   kaede:`……${actor}は、${who}が本物の${label}だから信じる、と話してた`,
+   francois:`${actor}は、${who}が本物の${label}だという根拠を挙げていたからね`,
+   melbon:`${actor}は、${who}が本物の${label}だと分かっていることを理由に挙げていました`,
+   milk:`${actor}は、${who}がほんものの${spoken}だってちゃんと言ってたよ`,
+   max:`${actor}が挙げた理由は、${who}が本物の${label}だと分かってることだったよね`,
+   cortes:`${actor}は、${who}が本物の${label}だという確かな根拠をお挙げになりました`,
+   zaemon:`${actor}も、${who}が本物の${label}だという確かな話をしておったぞ`,
+   yamato:`${actor}は、${who}がまことの${label}と分かっておることを理由にしていた`,
+   henry:`${actor}は……${who}が本物の${label}だからって、理由を言ってたよね`,
+   dominic:`${actor}は、${who}が本物の${label}だっていう根拠を出してたぜ`,
+   pattino:`${actor}、${who}が本物の${label}だからって、ちゃんと理由も言ってたじゃん`,
+   makimura:`${actor}は、${who}が本物の${label}なのを理由にしてたからな`,
+   rixis:`${actor}は、${who}が本物の${label}だという根拠をはっきり示した`,
+   wanunu_iii:`${actor}は、${who}がほんものの${spoken}だって、わけもはなしてたぞ`,
+   naminami:`${actor}は、${who}が本物の${label}だという理由も説明していましたよ`
+  };
+  return cited[observer.characterId]||cited.joshua;
+ }
+ const lines={
+  joshua:`${who}が本物の${label}だって、もう分かってるからね`,
+  geode:`${who}が本物の${label}だってことは、もう分かってるねえ`,
+  albert:`${who}が本物の${label}だという点は、もう確かめられている`,
+  momiji:`${who}が本物の${label}だってのは、もう分かってるだろ`,
+  kaede:`……${who}が本物の${label}なのは、もう分かってる`,
+  francois:`${who}が本物の${label}だと分かったわけだからね`,
+  melbon:`${who}が本物の${label}だということは、もう分かっています`,
+  milk:`${who}がほんものの${spoken}だって、もうわかってるよ`,
+  max:`${who}が本物の${label}だということは、もう確かなんだよね`,
+  cortes:`${who}が本物の${label}であることは、すでに分かっております`,
+  zaemon:`${who}が本物の${label}であることは、もう分かっておろう`,
+  yamato:`${who}がまことの${label}であることは、もはや疑いない`,
+  henry:`${who}が本物の${label}なのは……もう分かってる、よね`,
+  dominic:`${who}が本物の${label}だって、もう分かってるぜ`,
+  pattino:`${who}が本物の${label}なのは、もうはっきりしてるじゃん`,
+  makimura:`${who}が本物の${label}だということは、もう分かってるからな`,
+  rixis:`${who}が本物の${label}だという点は、もう動かない`,
+  wanunu_iii:`${who}がほんものの${spoken}だって、もうわかってるぞ`,
+  naminami:`${who}が本物の${label}だと、もう分かっていますよ`
+ };
+ return lines[observer.characterId]||lines.joshua;
+}
 function conversationReason(observer,c){
  const topic=c.topicForReason||c.topic||{targetId:c.subjectId,details:{evidence:c.evidence||[]}};
  let reason=morningReason(observer,topic);
+ reason=q909ConfirmedRoleReason(observer,topic,reason)??reason;
  if(!reason){
   const memory=(c.evidence||[]).find(e=>e.type==='rememberedSuspicion')?.snapshot;
   if(memory){const who=morningName(observer,topic.targetId??c.subjectId),target=morningName(observer,memory.targetId);reason=`${who}は${target}が疑われる前から疑いを口にしていた`; // 下で実在の判明事実に合わせて限定。

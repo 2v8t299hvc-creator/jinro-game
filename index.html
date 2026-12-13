@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.95</title>
+<title>個人用人狼アプリ v2.20.0-quality8.96</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.95">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.96">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -10330,8 +10330,8 @@ discussionCandidates=p=>{
  }
  list.push(...q85DivinationCandidates(p,pub,list));
  const eligible=list.filter(c=>!!q85Purpose(p,c)&&q871CurrentQuestionAllowed(p,c));
- const heard=eligible.some(c=>q875StandaloneTrust(c)||q885UnpromptedGut(p,c))?readPublicDiscussionLog().publicReplies:null;
- return eligible.filter(c=>!heard||q875TrustAllowed(p,c,heard)&&q885GutAllowed(p,c,heard)).map(c=>({...c,publicPurpose85:q85Purpose(p,c)}));
+ const heard=eligible.some(c=>q875StandaloneTrust(c)||q885UnpromptedGut(p,c)||c.variant==='semanticSupplement')?readPublicDiscussionLog().publicReplies:null;
+ return eligible.filter(c=>!heard||q875TrustAllowed(p,c,heard)&&q885GutAllowed(p,c,heard)&&!q897RepeatFoxSupplement(c,heard,state,divinationKillsFox)).map(c=>({...c,publicPurpose85:q85Purpose(p,c)}));
 };
 function q844DivinationText(p,c){
  const d=(c.topic||c.topicForReason)?.details;if(!d?.quotedSplit844)return '';
@@ -10556,9 +10556,34 @@ function q885GutAllowed(p,c,heard){
  if(!q885UnpromptedGut(p,c))return true;
  return !q885GutRepeat(p,c,heard??readPublicDiscussionLog().publicReplies,state.day,discussionProposition);
 }
+// The same already-aired conditional fox inference need not spend another speaking turn.
+function q897RepeatFoxSupplement(c,heard,context,killsFox){
+ if(c?.variant!=='semanticSupplement'||c.command!=='hold'||!heard?.has(c.replyTo))return false;
+ const proof=q895PublicWhite(heard.get(c.replyTo),c,context,killsFox);
+ if(!proof)return false;
+ const same=r=>r&&r.seerId===proof.seerId&&r.targetId===proof.targetId&&r.day===proof.day;
+ const latest=Array.from(heard.values());
+ for(let i=latest.length-1;i>=0;i--){
+  const e=latest[i];
+  if(!Number.isInteger(e.day)||e.day<context.day-1||e.day>context.day||e.phase!=='day'||
+    e.subjectId!==c.subjectId||e.visibility!=null&&e.visibility!=='public')continue;
+  // A later public dispute or fresh color on the target makes returning to this comparison useful.
+  const v=e.proposition;
+  if(e.variant!=='semanticSupplement'&&v?.issue==='fox'&&['affirm','deny'].includes(v.direction))return false;
+  if(e.variant!=='semanticSupplement'&&(e.evidence||[]).some(a=>{
+   const r=a.source?.snapshot;
+   return a.visibility==='public'&&a.source?.collection==='seerResults'&&r?.targetId===c.subjectId&&
+    r.visibility!=='private'&&Number.isInteger(r.day)&&r.day>=e.day&&r.day<=context.day&&
+    typeof r.black==='boolean'&&!same(r)&&context.publicRecords?.seerResults?.some(x=>x.visibility!=='private'&&
+      x.seerId===r.seerId&&x.targetId===r.targetId&&x.day===r.day&&x.black===r.black);
+  }))return false;
+  if(e.command==='hold'&&e.variant==='semanticSupplement'&&same(q895PublicWhite(heard.get(e.replyTo),e,context,killsFox)))return true;
+ }
+ return false;
+}
 const q85Commit=commitDiscussionSpeech;
 commitDiscussionSpeech=(p,c)=>{
- const intent=q85Purpose(p,c);if(!intent||!q871CurrentQuestionAllowed(p,c)||!discussionText(p,c).trim()||(!q875TrustAllowed(p,c)||!q885GutAllowed(p,c)))return null;
+ const intent=q85Purpose(p,c);if(!intent||c.variant==='semanticSupplement'&&q897RepeatFoxSupplement(c,readPublicDiscussionLog().publicReplies,state,divinationKillsFox)||!q871CurrentQuestionAllowed(p,c)||!discussionText(p,c).trim()||(!q875TrustAllowed(p,c)||!q885GutAllowed(p,c)))return null;
  const event=q85Commit(p,c);if(!event)return null;
  event.publicPurpose85=intent;
  if(isStrategicDiscussionVillage()&&['wolf','madman','fox'].includes(p.role)){

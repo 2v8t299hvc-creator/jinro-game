@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.04</title>
+<title>個人用人狼アプリ v2.20.0-quality9.05</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality9.04">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality9.05">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -7907,6 +7907,14 @@ function q845OtherGuard(people,facts,accept=()=>true){
   .map(p=>({p,kind:q845GuardKind(p.id,facts)})).filter(x=>x.kind)
   .sort((a,b)=>priority[b.kind]-priority[a.kind]||a.p.id-b.p.id)[0]??null;
 }
+// A public guard suggestion can name a lone claimant or a publicly proven seer.
+ // A narrow personal shortlist would silently signal what its speaker knows.
+function q905PublicGuardSeers(facts){
+ const live=id=>facts.livingIds.includes(id)&&!facts.brokenIds.includes(id);
+ const ids=[...new Set(facts.claims.filter(c=>c.role==='seer'&&live(c.id)).map(c=>c.id))];
+ const proven=ids.find(id=>facts.confirmed.some(p=>p.id===id&&p.role==='seer'));
+ return proven==null?ids:[proven];
+}
 function q4PolicyCandidates(observer,pub,board,decision,outlook,credit){
  const f=board.facts,slots=f.slots,players=pub.context.people.filter(p=>p.alive),seer=players.filter(p=>p.claimed==='seer'&&!f.brokenIds.includes(p.id)),med=players.filter(p=>p.claimed==='medium'&&!f.brokenIds.includes(p.id)),publicExecution=buildPublicExecutionEvaluation(observer),keep=publicExecution.keep?.active?publicExecution.keep.keepId:null;
  const gray=players.filter(p=>p.id!==observer.id&&!p.claimed&&p.id!==keep&&!(pub.people.people[p.id]?.certaintyScope==='public'&&pub.people.people[p.id]?.wolfStatus==='nonWolf'));
@@ -7928,9 +7936,9 @@ function q4PolicyCandidates(observer,pub,board,decision,outlook,credit){
  if(seer.length>=2){const surplus=Math.max(0,seer.length-(f.counts.seer||0));add('seerCompare',surplus?'execution':'information',seer.map(p=>p.id),surplus/seer.length*.6,.7,surplus?.4:.12,surplus?clamp(margin/5,-.5,.3):-.4,.05,{role:'seer'});}
  const broken=f.brokenIds.filter(id=>id!==observer.id&&id!==keep);if(broken.length)add('broken','execution',[broken[0]],.85,.5,.08,.2,.1,{selection:'person',confidence:.9});
  add('reconsider','information',[],.02,.35+(margin<0?.25:0),.05,margin<0?.2:-.7,0);
- const guardSeers=seer.filter(p=>hostile(observer)||decision.roles.roles.seer[p.id]?.status!=='false');
- if(guardSeers.length){const ranked=[...guardSeers].sort((a,b)=>(decision.roles.roles.seer[b.id]?.score??50)-(decision.roles.roles.seer[a.id]?.score??50));const ids=guardSeers.length===1||pub.context.confirmed.has(ranked[0].id)?[ranked[0].id]:guardSeers.map(p=>p.id);add('guardSeer','guard',ids,0,.85,.15+(f.missingEnabled&&!f.missingExcludedRoles?.includes('seer')?.12:0),.2,0,{role:'seer',selection:ids.length===1?'person':'pool'});}
- const other=q845OtherGuard(players,f,p=>hostile(observer)||!p.claimed||decision.roles.roles[p.claimed]?.[p.id]?.status!=='false');
+ const guardSeers=q905PublicGuardSeers(f);
+ if(guardSeers.length)add('guardSeer','guard',guardSeers,0,.85,.15+(f.missingEnabled&&!f.missingExcludedRoles?.includes('seer')?.12:0),.2,0,{role:'seer',selection:guardSeers.length===1?'person':'pool'});
+ const other=q845OtherGuard(players,f);
  if(other)add('guardOther','guard',[other.p.id],0,.55,other.kind==='mediumClaim'?.25:.10,.2,0,{role:other.p.claimed,selection:'person'});
  return out;
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.09</title>
+<title>個人用人狼アプリ v2.20.0-quality9.10</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -7044,22 +7044,53 @@ function q906SpokenReportedColor(id,seer,target,black){
  };
  return lines[id]||lines.joshua;
 }
+// Two conflicting reports are not a two-person ballot for the true seer.
+function q910RoleSplitReason(observer,c,name=morningName){
+ if(!['reportedRoleComparison','reportedRoleDefense'].includes(c.variant)||!['positive','negative'].includes(c.claim))return null;
+ const picks=(c.evidence||[]).filter(e=>e.type==='reportedResult'&&e.visibility==='public'&&e.source?.collection==='seerResults'&&
+  (e.source.visibility==null||e.source.visibility==='public')&&(e.source.snapshot?.visibility==null||e.source.snapshot.visibility==='public')).map(e=>e.source.snapshot);
+ if(picks.length!==2||picks.some(x=>!Number.isInteger(x?.seerId)||!Number.isInteger(x.targetId)||typeof x.black!=='boolean'))return null;
+ const a=picks.find(x=>x.seerId===c.subjectId),b=picks.find(x=>x!==a);
+ if(!a||!b||a.seerId===b.seerId||a.targetId!==b.targetId||a.black===b.black||a.seerId===observer.id)return null;
+ const who=name(observer,a.seerId),other=name(observer,b.seerId),target=name(observer,a.targetId),fav=c.claim==='positive';
+ const small=['milk','wanunu_iii'].includes(observer.characterId),left=a.black?(small?'くろ':'黒'):(small?'しろ':'白'),right=b.black?(small?'くろ':'黒'):(small?'しろ':'白');
+ const lines={
+  joshua:`${target}に、${who}が${left}、${other}が${right}を出したよね。僕は今のところ、${who}を${fav?'信じたい':'少し疑ってる'}な。`,
+  geode:`${target}の判定、${who}は${left}で、${other}は${right}だったねえ。俺はひとまず${who}を${fav?'信用してる':'疑ってる'}よ。`,
+  albert:`${target}には${who}が${left}、${other}が${right}を出した。現時点では、${who}を${fav?'真寄り':'偽寄り'}と見ている。`,
+  momiji:`${target}に${who}が${left}、${other}が${right}を出したんだよな！ 俺は今のところ${who}を${fav?'信じる':'疑う'}ほうだぜ。`,
+  kaede:`……${target}のこと、${who}は${left}、${other}は${right}って言ったよね。${who}は、僕には今のところ${fav?'本物っぽく':'偽物っぽく'}見えてる。`,
+  francois:`${target}への判定は、${who}が${left}、${other}が${right}だったよね。今は${who}を${fav?'信用したい':'少し疑いたい'}かな。`,
+  melbon:`${target}への判定は、${who}が${left}で、${other}が${right}でしたね。私には今のところ、${who}が${fav?'本物に':'偽物に'}見えます。`,
+  milk:`${target}に、${who}は${left}で、${other}は${right}って言ってたよ。ぼくはまだ、${who}が${fav?'ほんもの':'にせもの'}っぽいと思う！`,
+  max:`${target}に${who}が${left}、${other}が${right}を出してたよね。僕は今のところ、${who}を${fav?'本物寄り':'偽物寄り'}で見てるよ。`,
+  cortes:`${target}への判定は、${who}が${left}、${other}が${right}でした。私には今のところ、${who}が${fav?'本物':'偽物'}に思えます。`,
+  zaemon:`${target}の判定は、${who}が${left}、${other}が${right}じゃったな。儂はひとまず${who}を${fav?'信じておる':'疑っておる'}。`,
+  yamato:`${who}は${target}に${left}、${other}は${right}を出した。拙者は今のところ、${who}を${fav?'真寄り':'偽寄り'}と見る。`,
+  henry:`あの……${target}の結果、${who}が${left}で、${other}が${right}だったよね。僕は今、${who}が${fav?'本物っぽい':'ちょっと怪しい'}と思うんだ。`,
+  dominic:`${target}に${who}が${left}、${other}が${right}って言ってたろ？ 俺は今のところ${who}を${fav?'信用してる':'疑ってる'}ぜ。`,
+  pattino:`${target}に${who}が${left}、${other}が${right}出してたじゃん。俺はとりあえず${who}が${fav?'本物っぽい':'偽物っぽい'}と思うかな。`,
+  makimura:`${target}には${who}が${left}、${other}が${right}を出してたな。俺は今なら${who}を${fav?'信じる':'疑う'}ほうだ。`,
+  rixis:`${target}に対して、${who}は${left}、${other}は${right}を出した。俺はまだ${who}を${fav?'真寄り':'偽寄り'}に見ているよ。`,
+  wanunu_iii:`${target}に${who}が${left}、${other}が${right}っていったぞ。ぼくはいまは、${who}を${fav?'しんじる':'うたがう'}ぞ。`,
+  naminami:`${target}には${who}が${left}、${other}が${right}を出していました。ワタシは今のところ、${who}を${fav?'信用しています':'少し疑っています'}！`
+ };
+ return lines[observer.characterId]||lines.joshua;
+}
 const beforeQualityDiscussionText=discussionText;
 discussionText=(observer,c)=>{
  const voice=conversationVoice(observer),ref=state.discussion?.events.find(e=>e.id===c.replyTo);
  const values={to:morningName(observer,c.recipientId),subject:morningName(observer,c.subjectId),about:conversationQuestionAbout(observer,ref,c.subjectId),reason:conversationReason(observer,c)};
  let text;
  if(c.topic)text=naturalConversationText(formatMorningConsideration(observer,c.topic));
- else if(['reportedPossibility','reportedDefense','reportedRoleComparison','reportedRoleDefense'].includes(c.variant)){
-  const rows=c.evidence.filter(e=>e.type==='reportedResult').map(e=>e.source.snapshot),r=rows[0];
-  if(['reportedRoleComparison','reportedRoleDefense'].includes(c.variant)){
-   const fact=`${morningName(observer,r.seerId)}と${morningName(observer,rows[1].seerId)}は、${morningName(observer,r.targetId)}の結果が割れている。`;
-   const topic={targetId:c.subjectId,variant:c.claim==='positive'?'roleTruth':'roleFalse',details:{roleLabel:'占い師',hypothesis:true,evidence:[]}};
-   text=(c.command==='defend'?conversationFill(voice.defend,values):'')+fact+formatMorningConsideration(observer,topic)+'どちらが本物かで変わる予想だけど。';
-  }else{
-   const seer=morningName(observer,r.seerId);
-   text=(c.command==='defend'?conversationFill(voice.defend,values):'')+q906SpokenReportedColor(observer.characterId,seer,values.subject,r.black);
-  }
+ else if(['reportedRoleComparison','reportedRoleDefense'].includes(c.variant)){
+  const line=q910RoleSplitReason(observer,c);
+  if(!line)return naturalConversationText(formatMorningConsideration(observer,{targetId:c.subjectId,variant:c.claim==='positive'?'roleTruth':'roleFalse',details:{roleLabel:'占い師',hypothesis:true,evidence:[]}}));
+  text=(c.command==='defend'?conversationFill(voice.defend,values):'')+line;
+ }else if(['reportedPossibility','reportedDefense'].includes(c.variant)){
+  const r=c.evidence.find(e=>e.type==='reportedResult')?.source.snapshot;
+  if(!r)return naturalConversationText(beforeQualityDiscussionText(observer,c));
+  text=(c.command==='defend'?conversationFill(voice.defend,values):'')+q906SpokenReportedColor(observer.characterId,morningName(observer,r.seerId),values.subject,r.black);
  }else switch(c.command){
   case 'question':{const index=ref?.claim==='negative'?affinityHash([observer.id,c.replyTo,state.day].join('|'))%voice.q.length:0;text=conversationFill(voice.q[index],values);break;}
   case 'answer':text=(c.reconsider?voice.change:'')+conversationFill(values.reason?voice.answer:voice.answerHold,values);break;

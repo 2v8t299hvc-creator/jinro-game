@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.91</title>
+<title>個人用人狼アプリ v2.20.0-quality8.92</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.91">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.92">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -5547,8 +5547,8 @@ function buildRoleTruthSpeechCandidates(observer){
   return candidates;
 }
 // 公開事実だけから飼いと吊り提案を評価。実投票/秘密役職/夜の実結果は参照しない。
-function buildPublicExecutionEvaluation(observer){
-  const {context,roles}=buildSpeechPublicInformation();
+function buildPublicExecutionEvaluation(observer,publicInfo=buildSpeechPublicInformation()){
+  const {context,roles}=publicInfo;
   const currentPublic=({record:r,source}={})=>!!r&&typeof r.black==='boolean'&&
     Number.isInteger(r.day)&&r.day>=1&&r.day<=state.day&&
     (r.visibility==null||r.visibility==='public')&&(source?.visibility==null||source.visibility==='public');
@@ -5622,10 +5622,16 @@ function buildPublicExecutionEvaluation(observer){
     fox:{possible:foxPossible,max:maxFoxes,candidateIds:foxCandidates.map(p=>p.id)},wolfEvidence:Object.fromEntries(wolfEvidence),keep,candidates};
 }
 function buildExecutionSpeechCandidates(observer){
-  const evaluation=buildPublicExecutionEvaluation(observer),{keep}=evaluation;
+  const publicInfo=buildSpeechPublicInformation();
+  const evaluation=buildPublicExecutionEvaluation(observer,publicInfo),{keep}=evaluation;
   const candidates=evaluation.candidates;
+  // Keep the ranking for manual execution review. A village voice should not
+  // recommend a black-only execution before resolving a credible public split.
+  const pub=candidates.some(c=>c.tier===1)&&!hostile(observer)?publicInfo:null;
+  const spoken=candidates.filter(c=>c.tier!==1||!pub||!q867ContestedBlack(observer,
+    c.evidence.filter(e=>e.type==='credibleSeerBlack').map(e=>({...e,type:'reportedResult'})),pub,state.day));
   const snapshot={type:"executionPolicy",visibility:"public",snapshot:{remainingWolves:evaluation.remainingWolves,fox:evaluation.fox,keep}};
-  const topics=candidates.map(c=>({kind:"lynch",variant:"lynchProposal",targetId:c.targetId,weight:Math.min(20,c.score/5),
+  const topics=spoken.map(c=>({kind:"lynch",variant:"lynchProposal",targetId:c.targetId,weight:Math.min(20,c.score/5),
     details:{targetName:byId(c.targetId).name,reason:c.reason,certainty:c.certainty,keeping:keep.active,
       catClaim:c.catClaim,evidence:[...c.evidence,JSON.parse(JSON.stringify(snapshot))]}}));
   if(keep.active){

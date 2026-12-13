@@ -46,3 +46,19 @@ test('actual village endorsement waits on a public comparable split unless other
  pub=withBoard([b,w],{},{2:{score:44}});assert(can('agree'));
  pub=withBoard([b,w],{confirmed:new Map([[1,'seer']])});assert(can('agree'));
 });
+
+test('village morning speeches hold a disputed black-only recommendation without changing the execution ranking',()=>{
+ const f=html.slice(html.indexOf('function buildExecutionSpeechCandidates('),html.indexOf('// 対象・主張・公開根拠の同一性'));
+ const black={targetId:3,tier:1,score:63,reason:'黒が出た',certainty:'inferred',evidence:[{type:'credibleSeerBlack',visibility:'public',source:b.source}]};
+ const proven={targetId:5,tier:3,score:100,reason:'公開確定',certainty:'confirmedWolf',evidence:[]};
+ const map={candidates:[black,proven],keep:{active:false},remainingWolves:{},fox:{possible:true}};
+ let pub=withBoard();
+ const fn=vm.runInNewContext(f+';buildExecutionSpeechCandidates',{state:{day:2},byId:id=>({name:''+id}),hostile:o=>o.hostile,
+   buildPublicExecutionEvaluation:()=>map,buildSpeechPublicInformation:()=>pub,q867ContestedBlack:contested});
+ const targets=(opts={})=>[...fn({id:4,...opts}).topics].map(x=>x.targetId);
+ assert.deepEqual(targets(),[5]);assert.deepEqual(targets({hostile:true}),[3,5]);
+ assert.equal(fn({id:4}).evaluation,map);
+ pub=withBoard([b]);assert.deepEqual(targets(),[3,5]);
+ pub=withBoard([b,{...w,record:{...w.record,visibility:'private'}}]);assert.deepEqual(targets(),[3,5]);
+ pub=withBoard([b,w],{},{2:{score:44}});assert.deepEqual(targets(),[3,5]);
+});

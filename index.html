@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.03</title>
+<title>個人用人狼アプリ v2.20.0-quality9.04</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality9.03">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality9.04">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9711,12 +9711,42 @@ function q850DefenseText(p,c,issue){
   case 'momiji':return `${who}、俺吊りには反対だ。名前だけ決める前に、今日の話をもう一度見てくれ。`;
   case 'melbon':return `${who}、私を今日処刑する案には賛成できません。疑問が残っているなら、投票の前にお答えします。`;
   case 'milk':return `${who}、ぼくをつるのは待って。決める前に、ぼくの話も聞いてほしいな。`;
+  case 'joshua':return `${who}、疑うのと今日吊るのは別だよ。僕を今日にする理由は聞きたい。`;
+  case 'geode':return `${who}、俺を今日かい？　ほかでもなく俺ってところを聞かせてくれよ。`;
+  case 'albert':return `${who}、俺は反対だ。今日ここで票を集める根拠を、先に出してくれ。`;
+  case 'francois':return `${who}、今日私を処刑して、明日何が分かると思う？　そこを聞いてから答えたいね。`;
+  case 'max':return `${who}、僕に票を入れる前に、迷ってる候補はいるかい？　どこで差がついたか聞きたい。`;
+  case 'cortes':return `${who}、私を処刑することに同意はできません。今日でなければならない理由を伺えますか。`;
+  case 'zaemon':return `${who}よ、余に票を集めると決めるには早い。何を決め手としたか申してみよ。`;
+  case 'yamato':return `${who}、拙者を吊ると決める前に、投票の根拠を正面から聞きたい。`;
+  case 'henry':return `${who}、僕なのか……。せめて、投票を決める前に一つだけ聞いてもらっていいかな。`;
+  case 'dominic':return `${who}、俺吊りは待った。ほかの候補とどこを比べた？`;
+  case 'pattino':return `${who}、今日もう俺に入れる感じ？　まだ話せるなら、先に理由を聞きたいな。`;
+  case 'makimura':return `${who}、俺の印象が悪いことと、今日吊る理由は分けてくれ。決め手は何だ？`;
+  case 'rixis':return `${who}、俺を処刑する前に、証拠と他の候補を並べよう。何が一番違った？`;
+  case 'wanunu_iii':return `${who}、ぼくをつるのは待ってくれ。まだ話してたしかめられるぞ。`;
+  case 'naminami':return `${who}、ワタシに投票する前に、どこが決め手になったか教えてもらえませんか？`;
  }
  if(issue==='roleTrust')switch(p.characterId){
   case 'kaede':return `${who}、僕のCOで何か引っかかった？ 信じてって言うだけじゃ伝わらないから、そこから聞きたい。`;
   case 'momiji':return `${who}、俺のCOが怪しいって？ じゃあ、どの話と食い違うか一つずつ見ようぜ。`;
   case 'melbon':return `${who}、私のCOについて、疑問のある箇所を教えていただけますか。出した話を確認しましょう。`;
   case 'milk':return `${who}、ぼくが役を名のったこと、どこがへんだった？ もう一回ちゃんと話すよ。`;
+  case 'joshua':return `${who}、僕のCOの時点で引っかかった？　それともあとからの話？　そこを分けて聞きたいな。`;
+  case 'geode':return `${who}、俺の名乗りが信じにくいってかい。どの話と噛み合わないか、聞かせてくれよ。`;
+  case 'albert':return `${who}、俺のCOを疑うなら、名乗った順番か、その後の発言か。どちらだ？`;
+  case 'francois':return `${who}、私のCO、どの場面で腑に落ちないと感じたのかな。そこに戻ってみようか。`;
+  case 'max':return `${who}、僕のCOを信用しづらいなら、まず一つだけ疑問を聞かせて。順番に答えるよ。`;
+  case 'cortes':return `${who}、私のCOについて、どの公開発言と合わないとお考えか伺えますか。`;
+  case 'zaemon':return `${who}よ、余の名乗りのどこが疑わしい。聞かれたことにはその場で答えよう。`;
+  case 'yamato':return `${who}、拙者の名乗りと合わぬ話があるのなら、そこを指してくれ。`;
+  case 'henry':return `${who}、僕のCOか……。急に信じてとは言わないよ。引っかかったところだけ、聞いてもいい？`;
+  case 'dominic':return `${who}、俺のCOが引っかかった？　じゃあ、いつからそう思ったか教えてくれ。`;
+  case 'pattino':return `${who}、俺の名乗り、しっくり来なかった？　タイミングと話の中身、どっちのほう？`;
+  case 'makimura':return `${who}、俺の名乗り方が悪かったのか、話が矛盾したのか。そこは一緒にしないでくれ。`;
+  case 'rixis':return `${who}、俺のCOと、どの公開情報が合わない？　まず同じものを見よう。`;
+  case 'wanunu_iii':return `${who}、ぼくの名乗り、どこがへんだったんだ？　よくわからないままにしたくないぞ。`;
+  case 'naminami':return `${who}、ワタシのCOに疑問があるんですね。見比べたい発言があれば、教えてください。`;
  }
  return null;
 }
@@ -9728,7 +9758,7 @@ function q84Plan(p,c){
  const guardUpdate=t?.details?.guardPoolUpdate;
  if(guardUpdate&&(c.command!=='propose'||!flow||c.replyTo||!refs.includes(guardUpdate)||
    q889ChangedGuardPool(flow,q4State().boards,state.discussion.events,grayKnownEventIds(p))?.id!==guardUpdate))return null;
- if(c.variant==='selfDefense'&&!q850LiveSelfDefense(p,c))return null;
+ if(c.variant==='selfDefense'){plan.defenseIssue=q850LiveSelfDefense(p,c);if(!plan.defenseIssue)return null;}
  if(c.variant==='changedBlack843')return q843RetractionText(p,c)?{...plan,purpose:'reviseExecution'}:null;
  if(c.variant==='publicContrast870')return q870Contrast(p,c)?{...plan,purpose:'compareDisagreement'}:null;
  if(c.variant==='conversationSummary'||c.summaryIds){const relation=q84Summary(c);return relation?{...plan,purpose:'compareDisagreement',summary:relation}:null;}
@@ -9879,7 +9909,7 @@ discussionText=(p,c)=>{
  if(summary)return summary.kind==='board'?q84BoardText(p,summary.data):summary.kind==='night'?q84NightText(p,c,summary.data):q84ViewText(p,summary.data);
  if(a)return q84AssessmentText(p,a)||'';
  if(c.variant==='selfDefense'){
-  const line=q850DefenseText(p,c,discussionProposition(c).issue);if(line)return line;
+  const line=q850DefenseText(p,c,plan.defenseIssue);if(line)return line;
  }
 
  if(flow){

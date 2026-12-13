@@ -50,3 +50,12 @@ test('all 19 personalities can answer an accusation without declaring hidden fac
  for(const line of lines){assert.match(line,/ハル/);assert.doesNotMatch(line,/LW|最後の狼|真確定/);}
  assert.match(lines[10],/余/);assert.match(lines[11],/拙者/);
 });
+test('every character distinguishes execution and role challenges without assumptions about the actual role',()=>{
+ const ids=['joshua','geode','albert','momiji','kaede','francois','melbon','milk','max','cortes','zaemon','yamato','henry','dominic','pattino','makimura','rixis','wanunu_iii','naminami'];
+ const got=ids.flatMap(characterId=>['execution','roleTrust'].map(issue=>text({characterId,get role(){throw Error('private role');}},{recipientId:2},issue)));
+ assert.equal(new Set(got).size,38);
+ for(const line of got){assert.match(line,/ハル/);assert.doesNotMatch(line,/LW|最後の狼|真確定|本物だ|偽物だ/);}
+ assert.equal(scene([make('execution','execute')]).check(),'execution');
+ assert.equal(scene([make('roleTrust','deny')]).check(),'roleTrust');
+ assert.match(src,/plan\.defenseIssue=q850LiveSelfDefense[\s\S]*q850DefenseText\(p,c,plan\.defenseIssue\)/);
+});

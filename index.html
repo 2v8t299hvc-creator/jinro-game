@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.99</title>
+<title>個人用人狼アプリ v2.20.0-quality9.00</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.99">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality9.00">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -7777,6 +7777,37 @@ function q4PublicColor(pub,id){
  const distinct=[...new Set(colors)];return distinct.length===1?{certaintyScope:'public',wolfStatus:distinct[0]?'wolf':'nonWolf',evidence}:null;
 }
 function q4ArgumentRoot(e){const p=discussionProposition(e);return JSON.stringify([e.speakerId,p.issue,p.role,p.subjectId,p.direction,grayMaterialRoots(e)]);}
+// A difference of opinion on a publicly split target is not a point against the speaker.
+function q900GroundedSplitDissent(observer,event,claim,pub,day){
+ if(!claim||claim.issue!=='wolf'||event.speakerId===claim.subjectId||
+    !['affirm','deny'].includes(claim.direction)||event.phase!=='day'||event.day<day-1||event.day>day||
+    (event.visibility!=null&&event.visibility!=='public'))return false;
+ const publicRow=x=>x!=null&&(x.visibility==null||x.visibility==='public');
+ const rows=pub?.context?.seerRows||[],scores=pub?.roles?.roles?.seer||{},wantBlack=claim.direction==='affirm';
+ const isMatchingRow=(r,src)=>[r,src,src?.snapshot].every(publicRow)&&src.collection==='seerResults'&&
+  Number.isInteger(src.index)&&src.index>=0&&Number.isInteger(r.day)&&r.day>=1&&r.day<=event.day&&
+  r.targetId===claim.subjectId&&typeof r.black==='boolean'&&
+  ['seerId','targetId','black','day'].every(k=>src.snapshot[k]===r[k]);
+ const aligned=rows.filter(({record,source})=>isMatchingRow(record,source));
+ for(const e of event.evidence||[]){
+  const src=e.source,r=src?.snapshot;
+  if(!['reportedResult','hypothesisResult','seerBlack','seerWhite'].includes(e.type)||
+     !publicRow(e)||!isMatchingRow(r,src)||r.black!==wantBlack||
+     !aligned.some(x=>x.source.index===src.index&&x.record.seerId===r.seerId&&x.record.black===r.black&&x.record.day===r.day))continue;
+  if(scores[r.seerId]?.status==='false'||scores[r.seerId]?.status==='broken')continue;
+  for(const {record:b,source} of aligned){
+   const black=wantBlack?{record:r,source:src}:{record:b,source};
+   const white=wantBlack?b:r;
+   if(black.record.black!==true||white.black!==false||black.record.seerId===white.seerId)continue;
+   if(!pub.context.people.some(x=>x.id===white.seerId&&x.alive&&x.claimed==='seer')||
+    pub.context.broken.has(white.seerId)||['false','broken'].includes(scores[white.seerId]?.status)||
+    (scores[white.seerId]?.score??0)<Math.max(50,(scores[black.record.seerId]?.score??0)-8)||
+    aligned.some(x=>x.record.seerId===white.seerId&&x.record.black===true))continue;
+   if(q867ContestedBlack(observer,[{type:'reportedResult',visibility:'public',source:black.source}],pub,day))return true;
+  }
+ }
+ return false;
+}
 function q4EvaluationRows(observer,pub,decision,outlook){
  const known=grayKnownEventIds(observer),events=grayCoreEvents().filter(e=>e.day>=state.day-2&&!['flowPolicy','flowAnswer','flowReview','argumentReason'].includes(e.topic?.variant||e.topicForReason?.variant));
  const rows=[],observations=grayObservationRows(),stats=personalityProfile(observer)?.stats||{logic:3,emotionality:3,observation:3};
@@ -7800,7 +7831,7 @@ function q4EvaluationRows(observer,pub,decision,outlook){
   else {
    if(own&&['affirm','deny'].includes(p.direction)){
     const match=own.direction===p.direction;
-    add(match?(p.issue==='wolf'&&p.direction==='affirm'?'sharedSuspicion':'opinionAgreement'):'opposedTarget',match?'affirm':'deny',(match?.45:-.55)*(.6+.2*stats.emotionality),[e.id,...(own.sourceId?[own.sourceId]:[])],own.visibility==='public'?'subjective':'private',own.evidence||[]);
+    if(match||!q900GroundedSplitDissent(observer,e,p,pub,state.day))add(match?(p.issue==='wolf'&&p.direction==='affirm'?'sharedSuspicion':'opinionAgreement'):'opposedTarget',match?'affirm':'deny',(match?.45:-.55)*(.6+.2*stats.emotionality),[e.id,...(own.sourceId?[own.sourceId]:[])],own.visibility==='public'?'subjective':'private',own.evidence||[]);
    }
    if(specific(e)&&e.evidence.some(x=>x.type==='discussionStatement'))add('groundedInference','affirm',.6*(.6+.2*stats.logic),[e.id,...e.evidence.filter(x=>x.type==='discussionStatement').map(x=>x.eventId)]);
    const earlier=events.filter(x=>x.id!==e.id&&Number(x.id.slice(1))<Number(e.id.slice(1))&&x.speakerId===e.speakerId&&sameDiscussionIssue(proposition(x),p)&&proposition(x).direction===p.direction&&materialKey(x)===materialKey(e)&&known.has(x.id)).at(-1);

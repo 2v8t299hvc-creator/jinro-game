@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality8.98</title>
+<title>個人用人狼アプリ v2.20.0-quality8.99</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality8.98">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality8.99">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -9093,6 +9093,30 @@ function q894OpinionReportVoice(id,{seer,target,black}){
  };
  return lines[id]||lines.joshua;
 }
+// A result used as a reason must match what was actually put on the public board.
+function q899ReasonRecord(evidence,target,context){
+ if(context?.phase!=='day'||!Number.isInteger(target))return null;
+ const records=context.publicRecords?.seerResults||[];
+ const visible=x=>x!=null&&(x.visibility==null||x.visibility==='public');
+ for(const e of evidence){
+  const src=e.source,r=src?.snapshot,row=records[src?.index];
+  if(!['hypothesisResult','reportedResult','seerWhite','seerBlack'].includes(e.type)||
+   src?.collection!=='seerResults'||!Number.isInteger(src.index)||![e,src,r,row].every(visible)||
+   r.targetId!==target||!Number.isInteger(r.seerId)||r.seerId===target||
+   !Number.isInteger(r.day)||r.day<1||r.day>context.day||typeof r.black!=='boolean'||
+   !['seerId','targetId','black','day','order'].every(k=>r[k]===row[k]))continue;
+  if(context.players?.some(p=>p.id===r.seerId&&p.claimed==='seer'))return row;
+ }
+ return null;
+}
+function q899OwnReasonVoice(id,name,black){
+ const color=black?'黒':'白',kana=black?'くろ':'しろ';
+ return {
+  milk:`ぼくは${name}に${kana}って出したよ。そのこたえもあって、そう考えたんだ`,
+  wanunu_iii:`ぼくが出したこたえは、${name}が${kana}だぞ。だからそう考えたぞ`,
+  momiji:`俺が出した判定は${name}が${color}だ！ それも理由の一つだぞ`
+ }[id]||'';
+}
 function q84Reason(p,c){
  const evidence=q84Evidence(c),topic=c.topic||c.topicForReason;
  const report=state&&q894OpinionReport(p,c,state,e=>discussionProposition(e));
@@ -9101,7 +9125,8 @@ function q84Reason(p,c){
  if(q84Young(p)||p.characterId==='momiji'){
   const intuition=evidence.find(e=>e.type==='subjectiveIntuition');
   if(intuition)return p.characterId==='wanunu_iii'?'なんとなく、ひっかかるぞ':p.characterId==='milk'?'なんか、へんな感じがするんだ':'勘だけど、なんか引っかかるんだ';
-  const row=evidence.find(e=>e.source?.snapshot?.targetId===(c.subjectId??topic?.targetId)&&e.source.snapshot.seerId!=null)?.source.snapshot;
+  const row=q899ReasonRecord(evidence,c.subjectId??topic?.targetId,state);
+  if(row?.seerId===p.id)return q899OwnReasonVoice(p.characterId,morningName(p,row.targetId),row.black);
   if(row)return `${morningName(p,row.seerId)}が、${morningName(p,row.targetId)}に${row.black?'黒':'白'}って言ってた${p.characterId==='wanunu_iii'?'ぞ':p.characterId==='milk'?'んだよ':'からな'}`;
  }
  return conversationReason(p,c);

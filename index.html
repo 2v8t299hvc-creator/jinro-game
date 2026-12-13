@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>個人用人狼アプリ v2.20.0-quality9.02</title>
+<title>個人用人狼アプリ v2.20.0-quality9.03</title>
 <style>
 :root{
   --bg:#0f1117; --panel:#171a22; --panel2:#202532; --text:#f5f7fb; --muted:#9ca6b7;
@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid var(--line);margin:12px 0}
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
-  <div><div class="topbar-title" title="v2.20.0-quality9.02">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
+  <div><div class="topbar-title" title="v2.20.0-quality9.03">個人用人狼</div><div class="topbar-mini" id="topbarPhase">待機中</div></div>
   <div class="row topbar-actions"><button class="ghost" id="debugBtnTop">デバッグ</button><button class="danger" id="resetBtnTop">終了</button></div>
 </div></div>
 <div class="wrap">
@@ -7762,8 +7762,13 @@ function q4Board(){
 }
 function q4BoardRef(board){return {type:'publicPolicyBoard',visibility:'public',boardId:board.id,snapshot:JSON.parse(JSON.stringify(board))};}
 function q4BaseDecision(observer,pub){const old=q4ReadingBase;q4ReadingBase=true;try{return {decision:buildSpeechDecisionInformation(observer,pub),outlook:buildCharacterOutlook(observer,pub,observer.role==='wolf')};}finally{q4ReadingBase=old;}}
-function q4OwnStance(observer,source,decision,outlook){
- const p=discussionProposition(source),recent=(state.discussion?.events||[]).filter(e=>e.speakerId===observer.id&&e.subjectId===p.subjectId&&sameDiscussionIssue(discussionProposition(e),p)&&!['question','hold'].includes(e.command)).at(-1);
+function q4OwnStance(observer,source,decision,outlook,publicRows){
+ const p=discussionProposition(source),recent=[...publicRows.values()].findLast(e=>{
+  if(e.phase!=='day'||e.day>state.day||e.speakerId!==observer.id||e.subjectId!==p.subjectId||['question','hold'].includes(e.command)||
+     (e.visibility!=null&&e.visibility!=='public')||hasPrivateSpeechData(e.evidence))return false;
+  const q=discussionProposition(e);
+  return sameDiscussionIssue(q,p)&&['affirm','deny'].includes(q.direction);
+ });
  let current=null;
  if(p.issue==='wolf'){const person=outlook.people[p.subjectId];if(person&&person.wolfView!=='unknown'&&!person.conflictingInformation)current={direction:person.wolfView==='wolfLeaning'?'affirm':'deny',visibility:person.publicEvidence.length?'public':'private',sourceId:null,evidence:person.publicEvidence};}
  if(p.issue==='roleTrust'){const entry=outlook.roles[p.role]?.assessments[p.subjectId];if(entry&&entry.view!=='unknown')current={direction:entry.view==='true'?'affirm':'deny',visibility:entry.publicEvidence.length?'public':'private',sourceId:null,evidence:entry.publicEvidence};}
@@ -7828,11 +7833,12 @@ function q4EvaluationRows(observer,pub,decision,outlook){
  const known=grayKnownEventIds(observer),events=grayCoreEvents().filter(e=>e.day>=state.day-2&&!['flowPolicy','flowAnswer','flowReview','argumentReason'].includes(e.topic?.variant||e.topicForReason?.variant));
  const rows=[],observations=grayObservationRows(),stats=personalityProfile(observer)?.stats||{logic:3,emotionality:3,observation:3};
  // These caches live only for this evaluation: no stale values across events or loads.
+ let publicRows=null;
  const propositions=new Map(),materialKeys=new Map(),specificReasons=new Map(),stances=new Map(),publicColors=new Map(),eventById=new Map((state.discussion?.events||[]).map(e=>[e.id,e]));
  const proposition=e=>{if(!propositions.has(e))propositions.set(e,discussionProposition(e));return propositions.get(e);};
  const materialKey=e=>{if(!materialKeys.has(e))materialKeys.set(e,JSON.stringify(grayMaterialRoots(e)));return materialKeys.get(e);};
  const specific=e=>{if(!specificReasons.has(e))specificReasons.set(e,graySpecificReason(e));return specificReasons.get(e);};
- const stance=e=>{const p=proposition(e),key=JSON.stringify([p.subjectId,p.issue,p.role]);if(!stances.has(key))stances.set(key,q4OwnStance(observer,e,decision,outlook));return stances.get(key);};
+ const stance=e=>{const p=proposition(e),key=JSON.stringify([p.subjectId,p.issue,p.role]);if(!stances.has(key))stances.set(key,q4OwnStance(observer,e,decision,outlook,publicRows??=readPublicDiscussionLog().publicReplies));return stances.get(key);};
  const publicColor=id=>{if(!publicColors.has(id))publicColors.set(id,pub.people.people[id]||q4PublicColor(pub,id));return publicColors.get(id);};
  const revisions=q902PublicRevisions(events,state.day,known,proposition);
  const observed=new Map();for(const r of observations)if(r.sourceEventIds.every(id=>known.has(id))&&['explainedChange','responsiveAnswer','openViewAnswer','focusedDefense'].includes(r.kind))for(const id of r.sourceEventIds){const key=JSON.stringify([r.actorId,id]);if(!observed.has(key))observed.set(key,r);}
@@ -7937,12 +7943,12 @@ function q4PickPolicy(observer,options,old,key,domain){
  const weights=scored.map(r=>Math.exp((r.score-max)/temperature));let draw=affinityNext(rng)*weights.reduce((a,b)=>a+b,0);for(let i=0;i<scored.length;i++){draw-=weights[i];if(draw<=0)return scored[i].c;}return scored.at(-1).c;
 }
 function q4Model(observer){
- const s=q4State(),{pub,board,key:boardKey}=q4Board(),privateKey=JSON.stringify([observer.role,observer.seerResults,observer.mediumResults,(observer.intuitionJudgments||[]).filter(j=>j.felt),(observer.intuitionJudgments||[]).some(j=>j.felt)?state.affinity?.revisions?.[observer.id]:0]),counters=(state.discussion?.events||[]).filter(e=>e.day===state.day&&e.command==='rebut'&&e.variant!=='blackQualification'&&q4PolicyOf(e)&&state.discussion.events.find(x=>x.id===e.replyTo)?.speakerId===observer.id).map(e=>e.id),events=(state.discussion?.events||[]).filter(e=>!q4PolicyOf(e)&&e.topic?.variant!=='argumentReason'&&e.topic?.variant!=='boardSummary').map(e=>[e.id,e.claim,e.subjectId]),key=JSON.stringify([boardKey,privateKey,events,counters]);
- const old=s.evaluations[observer.id];if(old?.key===key)return old;
+ const s=q4State(),{pub,board,key:boardKey}=q4Board(),privateKey=JSON.stringify([observer.role,observer.seerResults,observer.mediumResults,(observer.intuitionJudgments||[]).filter(j=>j.felt),(observer.intuitionJudgments||[]).some(j=>j.felt)?state.affinity?.revisions?.[observer.id]:0]),counters=(state.discussion?.events||[]).filter(e=>e.day===state.day&&e.command==='rebut'&&e.variant!=='blackQualification'&&q4PolicyOf(e)&&state.discussion.events.find(x=>x.id===e.replyTo)?.speakerId===observer.id).map(e=>e.id),events=(state.discussion?.events||[]).filter(e=>!q4PolicyOf(e)&&e.topic?.variant!=='argumentReason'&&e.topic?.variant!=='boardSummary').map(e=>[e.id,e.claim,e.subjectId]),key=JSON.stringify([boardKey,privateKey,events,counters]),publicLogLength=state.logs?.length??0;
+ const old=s.evaluations[observer.id];if(old?.key===key&&old.publicLogLength===publicLogLength)return old;
  const {decision,outlook}=q4BaseDecision(observer,pub),rows=q4EvaluationRows(observer,pub,decision,outlook),latest=new Map();for(const row of rows){latest.set(row.root,row);s.argumentRecords[row.key]=JSON.parse(JSON.stringify(row));}
  const credit={};for(const row of latest.values())credit[row.actorId]=(credit[row.actorId]||0)+row.delta;
  for(const id of Object.keys(credit))credit[id]=clamp(50+clamp(credit[id],-8,8),42,58);
- const model={schemaVersion:1,visibility:'private',ownerId:observer.id,key,boardId:board.id,roleScores:Object.fromEntries(Object.entries(decision.roles.roles).map(([role,values])=>[role,Object.fromEntries(Object.entries(values).map(([id,v])=>[id,v.score]))])),rows:[...latest.values()],credit,day:state.day};s.evaluations[observer.id]=model;
+ const model={schemaVersion:1,visibility:'private',ownerId:observer.id,key,publicLogLength,boardId:board.id,roleScores:Object.fromEntries(Object.entries(decision.roles.roles).map(([role,values])=>[role,Object.fromEntries(Object.entries(values).map(([id,v])=>[id,v.score]))])),rows:[...latest.values()],credit,day:state.day};s.evaluations[observer.id]=model;
  const previous=s.policies[observer.id],options=q4PolicyCandidates(observer,pub,board,decision,outlook,credit),domains={};for(const domain of ['execution','guard','information']){const candidates=options.filter(c=>c.domain===domain);const prior=previous?.day===state.day?previous.domains[domain]:null;const first=q4PickPolicy(observer,candidates,prior,key,domain);domains[domain]={first,alternatives:candidates.filter(c=>c!==first).sort((a,b)=>b.score-a.score),confidence:first?.confidence||0};}
  const newCounters=counters.filter(id=>!(previous?.lastCounterIds||[]).includes(id)),history=[...(previous?.history||[])],changed=[];for(const domain of Object.keys(domains)){const before=previous?.domains[domain]?.first,after=domains[domain].first;if(before?.public.key!==after?.public.key){changed.push(domain);history.push({day:state.day,domain,before:before?.public||null,after:after?.public||null,reason:!previous?'initial':previous.day!==state.day?'newDay':previous.boardId!==board.id?'publicInformation':newCounters.length?'reasonedCounter':'personalInformation',boardId:board.id,counterIds:[...newCounters]});}}
  s.policies[observer.id]={schemaVersion:1,visibility:'private',ownerId:observer.id,day:state.day,boardId:board.id,lastInformationKey:key,lastCounterIds:[...counters],first:domains.execution.first||domains.information.first,domains,history:history.slice(-60),publiclyExpressed:previous?.publiclyExpressed||{}};
